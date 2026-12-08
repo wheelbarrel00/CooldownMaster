@@ -1,4 +1,5 @@
 local ADDON_NAME, ns = ...
+local L = ns.L
 
 ns.Engine = {}
 local Engine = ns.Engine
@@ -4080,7 +4081,7 @@ function Engine:StartTestMode()
 
 	-- Only on the edge: a slider drag re-seeds repeatedly and would otherwise spam the warning.
 	if visible == 0 and not self._testHiddenWarned then
-		ns.CDM:Print("Test mode: this category is hidden in Filters, so nothing will show.")
+		ns.CDM:Print(L["Test mode: this category is hidden in Filters, so nothing will show."])
 	end
 	self._testHiddenWarned = visible == 0
 end
@@ -4764,7 +4765,7 @@ function Engine:RunCooldownViewerDump()
 	local cdm = ns.CDM
 	if not (cdm and cdm.Print) then return end
 	if not ns.Compat.HAS_BLIZZ_CDM then
-		cdm:Print("cdv dump is retail-only (Classic has no Cooldown Viewer).")
+		cdm:Print("cdv dump needs the Cooldown Viewer, which this client does not have.")
 		return
 	end
 	if not (C_CooldownViewer and C_CooldownViewer.GetCooldownViewerCategorySet

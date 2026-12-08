@@ -256,13 +256,13 @@ function CDM:OnSlash(input)
 
 	elseif input == "lock" then
 		self.db.profile.global.unlockFrames = false
-		self:Print(string.format(L["Frames %s."], ns.Colorize(ns.CONST.HEX.YELLOW, L["locked"])))
+		self:Print(L["Frames locked."])
 		ns.ForEachSurface("RefreshUnlockState", self)
 		if ns.Settings then ns.Settings.Redraw() end
 
 	elseif input == "unlock" then
 		self.db.profile.global.unlockFrames = true
-		self:Print(string.format(L["Frames %s."], ns.Colorize(ns.CONST.HEX.YELLOW, L["unlocked"])))
+		self:Print(L["Frames unlocked."])
 		ns.ForEachSurface("RefreshUnlockState", self)
 		if ns.Settings then ns.Settings.Redraw() end
 
@@ -272,11 +272,12 @@ function CDM:OnSlash(input)
 	elseif input == "reset" then
 		-- An open color picker's cancel would otherwise write its old color into the reset profile
 		if ns.Settings then ns.Settings.ClosePicker() end
+		if ns.BackupProfile then ns.BackupProfile() end
 		self.db:ResetProfile()
 		self:Print(L["Settings reset to defaults."])
 
 	elseif input == "version" then
-		self:Print(string.format(L["Version %1$s on %2$s"], self.version, ns.Compat.FlavorLabel()))
+		self:Print(string.format(L["Version %1$s on %2$s"], self.version, ns.Compat.FlavorName()))
 
 	elseif input == "whatsnew" or input == "news" then
 		if ns.WhatsNew_Show then ns.WhatsNew_Show() end
@@ -595,8 +596,16 @@ function CDM:OnSlash(input)
 		end
 
 	else
-		local offensives = ns.Compat.HAS_OFFENSIVES and " | offprobe | off | offlearn | auraprobe | auraapi | offreset" or ""
-		self:Print("Commands: /cm (or /cdmaster) | lock | unlock | test | reset | version | whatsnew | debug | api | curvetest | seedtest | petprobe" .. offensives .. " | tagprobe | masque | items | bagscan | itemcd <id> | buffs | anchor [arm [secs] [spell]] | cdv | spells | haste | tracking")
+		local compat = ns.Compat
+		local offensives = ""
+		if compat.HAS_OFFENSIVES then
+			offensives = " | offprobe | off" .. (compat.HAS_COMBAT_LOG and "" or " | offlearn") .. " | auraprobe | auraapi | offreset"
+		end
+		local anchor = (compat.HAS_BLIZZ_CDM or compat.IS_FOREVER) and " | anchor [arm [secs] [spell]]" or " | anchor"
+		self:Print("Commands: /cm (or /cdmaster) | lock | unlock | test | reset | version | whatsnew | debug | api | curvetest | seedtest | petprobe"
+			.. offensives .. " | tagprobe | masque | items | bagscan | itemcd <id> | buffs" .. anchor
+			.. (compat.HAS_BLIZZ_CDM and " | cdv" or "") .. " | spells | haste"
+			.. ((compat.IS_RETAIL and not compat.IS_FOREVER) and "" or " | tracking"))
 	end
 end
 
@@ -613,8 +622,8 @@ function CDM:ToggleTestMode()
 		engine:StartTestMode()
 	end
 	ns.ForEachSurface("RefreshVisibility")
-	self:Print(string.format(L["Test mode: %s"], engine.testActive
-		and ("|cff00ff00" .. L["on"] .. "|r") or ("|cffff5555" .. L["off"] .. "|r")))
+	self:Print(engine.testActive and ("|cff00ff00" .. L["Test mode on."] .. "|r")
+		or ("|cffff5555" .. L["Test mode off."] .. "|r"))
 end
 
 

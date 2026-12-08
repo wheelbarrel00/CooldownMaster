@@ -1,4 +1,5 @@
 local ADDON_NAME, ns = ...
+local L = ns.L
 
 ns.Compat = {}
 
@@ -64,4 +65,17 @@ function ns.Compat.FlavorLabel()
 	if ns.Compat.IS_TBC     then return "TBC Classic"        end
 	if ns.Compat.IS_MOP     then return "MoP Classic"        end
 	return "Unknown"
+end
+
+local FLAVOR_NAMES = {
+	["Forever"]           = L["WoW Forever"],
+	["Retail (Midnight)"] = L["Retail (Midnight)"],
+	["Classic Era"]       = L["Classic Era"],
+	["TBC Classic"]       = L["TBC Classic"],
+	["MoP Classic"]       = L["MoP Classic"],
+}
+
+function ns.Compat.FlavorName(label)
+	local key = label or ns.Compat.FlavorLabel()
+	return FLAVOR_NAMES[key] or (key ~= "Unknown" and key) or L["Unknown"]
 end

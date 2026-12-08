@@ -370,11 +370,12 @@ function ns.Bars_CreateFrame(addon, index, cfg)
 	f:SetPoint(cfg.anchor or "CENTER", UIParent, cfg.anchor or "CENTER", cfg.x or 0, cfg.y or -300)
 	if ns.GetFrameScale then f:SetScale(ns.GetFrameScale()) end
 	f:SetClampedToScreen(true)
-	f:EnableMouse(addon.db.profile.global.unlockFrames)   -- drag-only - RefreshUnlockState keeps it in sync
+	f:EnableMouse(addon.db.profile.global.unlockFrames)   -- only while unlocked, RefreshUnlockState keeps it in sync
 	f.index      = index
 	f.cfg        = cfg
 	f.barPool    = {}
 	f.activeBars = 0
+	f.settingsKind, f.settingsIndex = "bars", index
 
 	f:SetScript("OnMouseDown", function(self, button)
 		if button ~= "LeftButton" then return end
@@ -406,7 +407,9 @@ function ns.Bars_CreateFrame(addon, index, cfg)
 		if ns.SnapFrameToPixelGrid then ns.SnapFrameToPixelGrid(self) end
 	end
 
-	f:SetScript("OnMouseUp", FinalizeDrag)
+	f:SetScript("OnMouseUp", function(self, button)
+		if not ns.OpenFrameSettings(self, button) then FinalizeDrag(self) end
+	end)
 	-- An ancestor hide (UIParent) or a pooling hide eats the mouse-up, so finalize here too.
 	f:SetScript("OnHide", FinalizeDrag)
 

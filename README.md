@@ -91,7 +91,7 @@ The technical detail behind all this is in [Midnight and the secret-value API](#
 
 1. Install and log in. Your cooldowns should already be moving along Lane 1.
 2. Type **`/cm`**, or click the minimap button, to open the settings window.
-3. Frames start unlocked, so drag them where you want them and then type **`/cm lock`**. Type **`/cm unlock`**, or right-click the minimap button, whenever you want to move them again.
+3. Frames start unlocked, so drag them where you want them and then type **`/cm lock`**. Type **`/cm unlock`**, or right-click the minimap button, whenever you want to move them again. While they are unlocked, right-click a lane, ready box or bar frame to open its settings.
 4. Type **`/cm test`** to fill the frames with sample cooldowns while you set things up, and again to turn it off.
 
 That is enough to use it. Everything below is optional.
@@ -156,13 +156,13 @@ The next two sit under the **Auto-hide** heading on the same page.
 
 **Keep Shown While Running** is the softer version of the same idea. With Auto-hide Frames on, the lane keeps its chrome out of combat for as long as a cooldown is still traveling on it, then hides it again once the lane empties. It is off by default and set per lane. Override Autohide wins on a lane where you have ticked it, and this option stands aside while Unlock Frames is on, so a lane never changes shape under your cursor mid-drag.
 
-#### Secondary tracking (Classic only)
+#### Secondary tracking (Classic and WoW Forever)
 
 **Primary Tracking** fills the whole lane like a progress bar for a recurring timer. **Secondary Tracking** adds a second, thinner bar that slides along it. Both can be set to **GCD** (your global cooldown), **Swing** (your main hand swing timer), or **None**.
 
 Both bars draw with the **ST Texture** and **ST Color** below, not with the lane's own Lane Texture and Lane Color. Primary fills the whole lane, so **ST Width** and **ST Height** size the sliding Secondary bar only. **Reverse Primary** and **Reverse Secondary** flip each one's direction independently, relative to the lane's own Reversed setting.
 
-These are Classic only. On Retail, Blizzard's own Cooldown Manager already covers this ground. On WoW Forever they are switched off and hidden, because the swing timer needs the combat log, which Cooldown Master does not use on Forever, and the GCD needs cooldown numbers that Forever hides from addons in combat.
+These work on Classic and WoW Forever. On Retail, Blizzard's own Cooldown Manager already covers this ground. On WoW Forever only **Swing** is offered. It takes each swing's length straight from the game, so it needs no combat log and keeps up with attack speed changes mid-fight. **GCD** is left out there, because it needs cooldown numbers that Forever hides from addons in combat, and a lane set to GCD on another client shows nothing on Forever.
 
 ### Appearance
 
@@ -475,7 +475,7 @@ Settings apply live as you drag the sliders, and the samples obey your real filt
 
 ## Appearance and media
 
-One in-game settings window controls the whole look. It is the same window Everything Quests, EQ Objective Tracker and Everything Delves use: a sidebar of pages on the left, cards on the right, and **Unlock Frames** and **Test** at the bottom of every page that changes what you see. Click any slider's number to type a value, which snaps to that slider's step. Escape closes the window out of combat. Drag it by its title bar anywhere you like, even partly off the left, right or bottom edge of your screen, so it stops covering the lane you are setting up, and it opens where you left it on every character.
+One in-game settings window controls the whole look. It is the same window Everything Quests, EQ Objective Tracker and Everything Delves use: a sidebar of pages on the left, cards on the right, and **Unlock Frames** and **Test** at the bottom of every page that changes what you see. Click any slider's number to type a value, which snaps to that slider's step. Escape closes the window out of combat. Drag it by its title bar anywhere you like, even partly off the left, right or bottom edge of your screen, so it stops covering the lane you are setting up, and it opens where you left it on every character. Type in the **search box** at the top of the sidebar to find any option by name, and click a result to jump to it. While frames are unlocked, **right-click** a lane, ready box or bar frame, or its name tag, to open its settings with that frame already picked.
 
 **Fonts** are picked from a list that **previews each font in the font itself**, so you can see what you are choosing before you commit.
 
@@ -521,7 +521,9 @@ Run **`/cm masque`** if you want to check what it has detected.
 
 **Auto-switch by Specialization** maps a profile to each spec and switches for you when you change spec. Retail and Mists of Pandaria Classic only, since Classic Era and Burning Crusade Classic have no specs, so the section is not drawn there. On WoW Forever the section is drawn, but it lists a single row named after your class, because Forever's original rules have no specs, so there is never a spec change for it to switch on.
 
-**Export** turns your current profile into a copy-paste string, and **Import** pastes one over your current profile, so you can share a setup or carry it to another character.
+**Export** turns your current profile into a copy-paste string, and **Import** pastes one over your current profile, so you can share a setup or carry it to another character. A string remembers which game client it came from, and importing one from a different client prints a note, because settings for single spells may not match there.
+
+**Restore Backup** undoes your last import, reset, copy or delete. Each of those first saves the profile it changes, and so does `/cm reset`, and restoring brings that profile back as it was, including what Cooldown Master learned about your cooldowns on it, and switches to it. What a restore replaces is saved the same way, so a restore can be undone too. There is one backup at a time, shared by every character on your account.
 
 ---
 
@@ -550,12 +552,12 @@ The minimap button can be hidden under Options > Global if you would rather not 
 | **`/cm offlearn`** | Guided setup for Offensives on Retail |
 | **`/cm offlearn stop`** | End that guided setup early |
 | **`/cm whatsnew`** | Show the What's New window |
-| **`/cm reset`** | Reset the current profile to defaults |
-| **`/cm version`** | Print the version and the game flavor it detected, such as Classic Era or Forever |
+| **`/cm reset`** | Reset the current profile to defaults, after saving a backup you can restore under Profiles |
+| **`/cm version`** | Print the version and the game flavor it detected, such as Classic Era or WoW Forever |
 
 **`/cdmaster`** and **`/cooldownmaster`** work as long forms, with every subcommand above.
 
-There is a set of diagnostic subcommands too, for troubleshooting or filing a good bug report: `debug`, `api`, `spells`, `haste`, `tracking` (Classic only), `cdv` (Retail only), `seedtest`, `curvetest`, `items`, `bagscan`, `itemcd <id>`, `buffs`, `petprobe`, `tagprobe`, `anchor`, `masque`, and, on every flavor but WoW Forever, the offensives probes (`off`, `offprobe`, `offreset`, `auraprobe`, `auraapi`, plus `offlearn` on Retail only). A few have aliases: `config` and `options` for bare `/cm`, `news` for `whatsnew`, `curveprobe` for `curvetest`, and `pettest` for `petprobe`.
+There is a set of diagnostic subcommands too, for troubleshooting or filing a good bug report: `debug`, `api`, `spells`, `haste`, `tracking` (Classic and WoW Forever), `cdv` (Retail only), `seedtest`, `curvetest`, `items`, `bagscan`, `itemcd <id>`, `buffs`, `petprobe`, `tagprobe`, `anchor`, `masque`, and, on every flavor but WoW Forever, the offensives probes (`off`, `offprobe`, `offreset`, `auraprobe`, `auraapi`, plus `offlearn` on Retail only). A few have aliases: `config` and `options` for bare `/cm`, `news` for `whatsnew`, `curveprobe` for `curvetest`, and `pettest` for `petprobe`.
 
 **`/cm anchor`** is a one-shot probe of the anchoring state. On Retail and WoW Forever, **`/cm anchor arm 30 <spell>`** traces one spell's live cooldown state for 30 seconds, which is the quickest way to show what the engine is actually seeing when reporting a timing bug. **`/cm off arm [seconds]`** does the same for the offensives binder on Retail, showing why each dot was learned or refused. Classic reads its dots straight off the combat log, so it has no binder to trace and the command says so. On WoW Forever every offensives command reports that Offensives is switched off there rather than running.
 
@@ -570,7 +572,7 @@ Cooldown Master runs on Midnight (12.1), Classic Era, Burning Crusade Classic, M
 | Finding your spells | Blizzard's Cooldown Manager category sets | Spellbook scan | Spellbook scan |
 | Cooldown lengths | Learned, see above | Learned, like Retail | Read directly |
 | Buffs | Surfaced by Blizzard's category sets | Read out of combat, and a recast restarts one in combat | Tracked in and out of combat |
-| GCD and swing indicators | Not available | Not available | Available |
+| GCD and swing indicators | Not available | Swing only | Available |
 | Health and resource tags | Not available | Not available | Available |
 | `[cd.time]` tag | Not available | Available | Available |
 | A cooldown's buff as a second icon | Handled by Blizzard's category sets | Tick **Buff** on the spell's row, and a recast restarts it in combat | Tick **Buff** on the spell's row |
@@ -624,7 +626,7 @@ WoW Forever (internal name Camelot, interface `16001`) loads `CooldownMaster_Cam
 - **Discovery** is the Classic spellbook scan. The Retail `C_CooldownViewer` path is gated on a Midnight interface number, which Forever does not have.
 - **Reading** is the Retail `isActive` loop. `C_Spell.GetSpellCooldown`'s start and duration are secret in combat and plain out of it, exactly as on Retail, so lengths are learned out of combat, seeded from the game's base cooldown until then, and the swipe and countdown are fed a `DurationObject` through the native `Cooldown` widget. Blizzard documents `isOnGCD` as reliable only while handling `SPELL_UPDATE_COOLDOWN`, and a misread makes ready spells look like they are cooling down, now and then for one global cooldown after a cast, and for about a second after every wand shot. So a spell you did not just cast has to read as cooling down for 1.6 seconds without a break before it gets an icon. That is checked about every 0.1 seconds, so the short ready moment between two wand shots, or a global cooldown the game labels as one, starts the wait over. No event fires when a cooldown runs out, so once a cooldown passes its expected end it is read about every 0.1 seconds as well, and its ready icon pops the moment it reads ready. One that runs out during a wand shot's second-long reading still shows only once that reading ends. A length timed in combat is trimmed to the spell's exact out-of-combat length, or failing that the game's base cooldown, since the original rules have no haste on cooldowns and talents only shorten them, so a late ready icon can teach Cooldown Master no more than that length. A cooldown talents shorten, with no exact length learned yet, is still estimated at the base length and can show late until it is seen running out of combat once.
 - **Aura reads throw.** In combat, reading a player aura raises a Lua error rather than handing back a secret, so the buff scan runs after the cooldown loop, probes under a `pcall`, and holds its existing entries until auras read again out of combat. Because that leaves the scan blind for a whole fight, buffs are also driven off casts there. Each out-of-combat pass records every buff's name, length and icon, plus which buffs were read in the same pass, and both are saved per character (`db.char`), so a cast in the first fight after a `/reload` is handled the same as one later in the session. Nothing is recorded until the tracked set is built, since a cooldown spell's own buff reads as a plain buff before then, and each build drops any record whose key has since become a tracked cooldown. A cast whose spell name matches a known buff restarts that entry at the recorded length, unless that buff has been read at more than one length, or the cast went to another player's name (read from `UNIT_SPELLCAST_SENT` and matched by cast GUID). Combo points are the exception to both: they read plain at `UNIT_SPELLCAST_SENT`, before a finisher spends them, and count only when that event names your current target, the enemy holding them, so such a cast is never treated as going elsewhere. An out-of-combat read of the aura that started within a second of such a cast in combat records that count's length per spell name. A buff whose spell is known to spend combo points (cast with them this session, or with a count recorded) restarts only at a count already recorded, so a cast whose count is unread or was lost restarts nothing. A cast skipped for any of these reasons flags its existing entry as inferred so its old timer cannot pop a ready box, and does nothing more. A restarting cast whose buff has one fixed length and has been read beside at least one other also drops any entry of the same length that has never been seen beside it, which is how a replaced seal clears. An entry whose buff has been read at more than one length, or whose spell is known to spend combo points, is never dropped this way. An entry started from a cast is flagged as inferred and never pops a ready box, since a cast does not prove the aura landed on you. A wall-clock sweep retires a buff whose recorded end time passes in combat, and `ScanBuffs` corrects the estimated timing the moment auras read again.
-- **The combat log is off.** Registering `COMBAT_LOG_EVENT_UNFILTERED` is forbidden, as on Retail, so Offensives and the lanes' swing indicator are switched off. The GCD indicator goes with them, since it needs cooldown numbers that are secret in combat.
+- **The combat log is off.** Registering `COMBAT_LOG_EVENT_UNFILTERED` is forbidden, as on Retail, so Offensives is switched off. The lanes' swing indicator reads `PLAYER_SWING` instead, which carries each swing's length plain even in combat, and follows the main hand. The GCD indicator is off, since it needs cooldown numbers that are secret in combat.
 - **Health and power stay secret.** `UnitHealth` and `UnitPower` read secret even out of combat, as on Retail, so the health and power tags are hidden. Combo points are the exception, plain even in combat.
 
 ---
@@ -671,8 +673,8 @@ The settings window is built on **EverythingUI-1.0**, the shared interface libra
 
 - **More tags** for the label and status line system.
 - **More languages.** All seven here are complete, and any new language is welcome. Corrections to the ones already in are just as valuable.
-- **Filling in WoW Forever.** Support there is a work in progress. Offensives and the GCD and swing indicators are off, the health and power tags are hidden, and a buff Cooldown Master has never read on you out of combat on that character still waits for the fight to end, so reports from Forever players are especially welcome.
-- **More tracking indicator types** on Classic. The per-lane secondary tracking covers the GCD and your main hand swing timer today.
+- **Filling in WoW Forever.** Support there is a work in progress. Offensives and the GCD indicator are off, the health and power tags are hidden, and a buff Cooldown Master has never read on you out of combat on that character still waits for the fight to end, so reports from Forever players are especially welcome.
+- **More tracking indicator types** on Classic and WoW Forever. The per-lane secondary tracking covers your main hand swing timer today, and on Classic the GCD too.
 - **More conditional autohide**, to hide frames on resource level or stealth state, alongside today's rules: Auto-hide Frames out of combat, the Always / In Group / In Instance visibility gate, and the per-lane Keep Shown While Running added in 1.16.0.
 
 ---

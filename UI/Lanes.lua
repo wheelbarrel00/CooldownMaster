@@ -215,17 +215,16 @@ local function ApplyVisibility(addon)
 end
 
 
--- Recurring-timer tracking (GCD / main-hand swing) drawn on the lane: primaryTracking fills
--- the whole lane, secondaryTracking is a small bar sliding across it. Retail's Cooldown
--- Manager owns this, so it stays off there (matching the hidden options).
-local TRACKING_ENABLED = not ns.Compat.IS_RETAIL
+-- Retail's Cooldown Manager owns lane tracking. Forever gets Swing only, as its cooldowns read secret in combat.
+local IS_FOREVER = ns.Compat.IS_FOREVER
+local TRACKING_ENABLED = not ns.Compat.IS_RETAIL or IS_FOREVER
 
 -- 61304 is Blizzard's hidden Global Cooldown spell (canonical GCD probe on the modern
 -- engine). 8921 (Moonfire, no cooldown of its own) is a fallback for older clients.
 local GCD_SPELLS = { 61304, 8921 }
 
 local swingEnd, swingSpeed   -- main-hand swing state, player-wide
-local swingActive = false    -- any enabled lane tracking SWING - gates the combat-log work
+local swingActive = false    -- any enabled lane tracking SWING - gates the swing event work
 
 function ns.Lanes_HandleSwingLog()
 	if not swingActive then return end
@@ -248,6 +247,19 @@ function ns.Lanes_HandleSwingLog()
 	end
 end
 
+-- Forever's PLAYER_SWING carries the live swing length, haste included, and reads plain in combat (measured)
+local MAIN_HAND = Enum and Enum.PlayerSwingType and Enum.PlayerSwingType.MainHand or 0
+function ns.Lanes_HandleSwingEvent(_, duration, swingType)
+	if not swingActive then return end
+	if issecretvalue and (issecretvalue(duration) or issecretvalue(swingType)) then return end
+	if swingType ~= MAIN_HAND or type(duration) ~= "number" or duration <= 0 then return end
+	swingSpeed = duration
+	swingEnd   = GetTime() + duration
+end
+
+-- Registering the combat log on Forever draws the "blocked from an action" popup
+local SWING_EVENT = IS_FOREVER and "PLAYER_SWING" or "COMBAT_LOG_EVENT_UNFILTERED"
+
 local function RecomputeTrackingNeeds()
 	local addon = ns.CDM
 	swingActive = false
@@ -263,9 +275,9 @@ local function RecomputeTrackingNeeds()
 	end
 	if not addon then return end
 	if swingActive then
-		addon:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED", ns.Lanes_HandleSwingLog)
+		addon:RegisterEvent(SWING_EVENT, IS_FOREVER and ns.Lanes_HandleSwingEvent or ns.Lanes_HandleSwingLog)
 	else
-		addon:UnregisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+		addon:UnregisterEvent(SWING_EVENT)
 	end
 end
 
@@ -280,8 +292,8 @@ end
 
 local function CalcTrackingNow(which)
 	if which == "GCD" then
-		-- Prefer the spellbook probe (a spell the player actually knows, so it reflects the
-		-- GCD on every flavor). Fall back to the fixed IDs that only work on newer clients.
+		if IS_FOREVER then return 0 end
+		-- Prefer the spellbook probe, a spell the player knows. The fixed IDs only work on newer clients.
 		local probe = ns.Engine and ns.Engine.gcdProbe
 		if probe then
 			local p = gcdFraction(probe)
@@ -357,6 +369,11 @@ local function PositionSecondary(f, cfg, v)
 	end
 end
 
+-- A GCD setting carried over from another client draws nothing on Forever
+local function Drawn(track)
+	return track and track ~= "NONE" and not (IS_FOREVER and track == "GCD")
+end
+
 local function ApplyTrackingConfig(f, cfg)
 	if not (f and f.st and f.primaryFill) then return end
 	local col = cfg.stColor or { r = 1, g = 1, b = 1, a = 1 }
@@ -371,9 +388,8 @@ local function ApplyTrackingConfig(f, cfg)
 	end
 	f.primaryFill:SetTexture(tex)
 	f.primaryFill:SetVertexColor(col.r, col.g, col.b, col.a or 1)
-	-- Gate the per-frame UpdateTracking so idle NONE/NONE lanes (the default) do no work.
-	f._track = (cfg.primaryTracking and cfg.primaryTracking ~= "NONE")
-		or (cfg.secondaryTracking and cfg.secondaryTracking ~= "NONE") or false
+	-- Gates the per-frame UpdateTracking, so an idle lane (the default) does no work
+	f._track = Drawn(cfg.primaryTracking) or Drawn(cfg.secondaryTracking) or false
 	if not f._track then
 		f.primaryFill:Hide()
 		f.st:Hide()
@@ -384,7 +400,7 @@ local function UpdateTracking(f)
 	local cfg = f.cfg
 	if not (cfg and f.st) then return end
 
-	if cfg.primaryTracking and cfg.primaryTracking ~= "NONE" then
+	if Drawn(cfg.primaryTracking) then
 		local v = CalcTracking(cfg.primaryTracking)
 		-- Hide at the extremes too: an idle swing reads 1, which must not sit as a full fill.
 		if v > 0 and v < 1 then PositionPrimary(f, cfg, v); f.primaryFill:Show()
@@ -393,7 +409,7 @@ local function UpdateTracking(f)
 		f.primaryFill:Hide()
 	end
 
-	if cfg.secondaryTracking and cfg.secondaryTracking ~= "NONE" then
+	if Drawn(cfg.secondaryTracking) then
 		local v = CalcTracking(cfg.secondaryTracking)
 		-- Hide at the extremes so an idle GCD/swing leaves no tick parked at the lane edge.
 		if v > 0 and v < 1 then PositionSecondary(f, cfg, v); f.st:Show()
@@ -412,7 +428,7 @@ function ns.Lanes_TrackingReport()
 	if not addon then return end
 	-- The 5s sampler below runs CalcTracking at frame rate, and on retail that cooldown read is secret in combat so the arithmetic throws.
 	if not TRACKING_ENABLED then
-		addon:Print("Lane tracking is Classic-only - retail's Cooldown Manager owns the GCD and swing bars, so there is nothing to sample.")
+		addon:Print("Lane tracking is off on retail - retail's Cooldown Manager owns the GCD and swing bars, so there is nothing to sample.")
 		return
 	end
 	addon:Print(string.format("Tracking enabled: %s | swingActive: %s | swingSpeed: %s",
@@ -437,8 +453,8 @@ function ns.Lanes_TrackingReport()
 		local s = CalcTracking("SWING"); if s < self._sw then self._sw = s end
 		if self._t >= 5 then
 			self:SetScript("OnUpdate", nil)
-			addon:Print(string.format("Sampled peaks -> GCD reached: %.2f | Swing dropped to: %.2f",
-				self._gcd, self._sw))
+			addon:Print(string.format("Sampled peaks -> GCD reached: %s | Swing dropped to: %.2f",
+				IS_FOREVER and "not tracked on WoW Forever" or string.format("%.2f", self._gcd), self._sw))
 		end
 	end)
 end
@@ -454,8 +470,13 @@ function ns.Lanes_Build(addon)
 end
 
 
--- Draggable name-tag pinned to a frame's center, shown only while unlocked AND the frame's
--- chrome is autohidden -- so an otherwise-invisible lane or ready box stays findable and movable.
+function ns.OpenFrameSettings(frame, button)
+	if button ~= "RightButton" or not (ns.Options_OpenFrame and frame.settingsKind) then return false end
+	ns.Options_OpenFrame(frame.settingsKind, frame.settingsIndex)
+	return true
+end
+
+-- Shown only while unlocked with the chrome autohidden, so an invisible lane, ready box or bar frame stays findable
 function ns.CreateDragHandle(target, fallback, onMoved)
 	local h = CreateFrame("Frame", nil, UIParent,
 		BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -484,6 +505,7 @@ function ns.CreateDragHandle(target, fallback, onMoved)
 		self._dragging = true
 	end)
 	h:SetScript("OnMouseUp", function(self, button)
+		if ns.OpenFrameSettings(target, button) then return end
 		if not self._dragging then return end
 		self._dragging = false
 		local point, _, _, x, y = target:GetPoint()
@@ -527,8 +549,9 @@ function ns.Lanes_CreateLane(addon, index, cfg)
 	f:SetPoint(cfg.anchor, UIParent, cfg.anchor, cfg.x, cfg.y)
 	f:SetScale(ns.GetFrameScale())
 	f:SetClampedToScreen(true)
-	f:EnableMouse(addon.db.profile.global.unlockFrames)   -- drag-only, kept in sync by ApplyVisibility
+	f:EnableMouse(addon.db.profile.global.unlockFrames)   -- only while unlocked, kept in sync by ApplyVisibility
 	f.laneIndex = index
+	f.settingsKind, f.settingsIndex = "lanes", index
 
 	f:SetScript("OnMouseDown", function(self, button)
 		if button ~= "LeftButton" then return end
@@ -566,7 +589,9 @@ function ns.Lanes_CreateLane(addon, index, cfg)
 		if ns.Lanes_Refresh then ns.Lanes_Refresh(self.laneIndex) end
 	end
 
-	f:SetScript("OnMouseUp", FinalizeDrag)
+	f:SetScript("OnMouseUp", function(self, button)
+		if not ns.OpenFrameSettings(self, button) then FinalizeDrag(self) end
+	end)
 	-- A mid-drag hide (the visibility gate) strands _isDragging, and the OnUpdate then walks the
 	-- frame to the cursor the moment it re-shows.
 	f:SetScript("OnHide", FinalizeDrag)

@@ -1,5 +1,27 @@
 # Cooldown Master Changelog
 
+## 2.2.0 (2026-12-07) — Settings search, profile backups and a swing timer on WoW Forever
+
+### New Features
+
+- **Search the settings window.** Type in the search box at the top of the sidebar, and every option whose name matches is listed with the page it is on. Click one to go straight to it, and the option flashes so you can spot it.
+
+- **Restore Backup on the Profiles page undoes your last import, reset, copy or delete.** Each of those now saves the profile it changes first, so a wrong import string or a reset you did not mean is one click from coming back. Restoring brings that profile back as it was, including what Cooldown Master had learned about your cooldowns on it, and switches to it, even if you had deleted it. What a restore replaces is saved the same way, so you can undo a restore too. `/cm reset` saves a backup first as well. There is one backup at a time, shared by every character on your account.
+
+- **Right-click a lane, ready box or bar frame to open its settings.** While Unlock Frames is on, right-click any of them, or its name tag, and the settings window opens on that frame's page with that frame already picked. If you are already on a page for that kind of frame, the window stays on that page and switches to the frame you clicked.
+
+- **WoW Forever: the lanes' Swing timer.** The Secondary Tracking card under Lanes > General now appears on WoW Forever, where Primary and Secondary Tracking can follow your main-hand swing, as they do on Classic. It takes each swing's length straight from the game, so it keeps up with attack speed changes such as Slice and Dice, and it works mid-fight without the combat log. GCD tracking is not offered on WoW Forever, because the game hides your cooldowns from addons in combat there, so a lane set to GCD on another client shows nothing on Forever.
+
+### Improvements
+
+- **An exported profile string now says which game client it came from.** Importing one made on a different client, such as a Classic Era string on retail, prints a note naming that client, because its settings for single spells may not match.
+
+- **More of Cooldown Master's messages are translated.** Locking and unlocking frames, turning Test Mode on and off, and the Test Mode warning about a category hidden in Filters now read in German, French, Russian, Korean and Chinese on those clients.
+
+- **Filters > Buffs explains itself while it is empty on Classic and WoW Forever.** Instead of asking you to log in or reload, it now says a buff is listed once it has been up on you, and stays listed after a `/reload`.
+
+- **`/cm help` lists only the commands that work on your client.** The About page and the Unlock Frames tooltip also mention bar frames now, alongside lanes and ready boxes.
+
 ## 2.1.4 (2026-12-07) — Ready sounds, a quieter combat log and the 12.2.0 TOC
 
 ### Improvements

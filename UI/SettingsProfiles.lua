@@ -34,6 +34,7 @@ local function exportString()
 	local payload = ser:Serialize({
 		addon   = ns.CONST.ADDON_NAME,
 		version = ns.CONST.VERSION,
+		flavor  = ns.Compat.FlavorLabel(),
 		profile = settings,
 	})
 	return def:EncodeForPrint(def:CompressDeflate(payload, { level = 9 }))
@@ -54,7 +55,7 @@ local function decode(str)
 	if data.addon ~= ns.CONST.ADDON_NAME or type(data.profile) ~= "table" then
 		return nil, L["not a Cooldown Master profile string"]
 	end
-	return data.profile
+	return data.profile, nil, type(data.flavor) == "string" and data.flavor or nil
 end
 
 -- Merged into the reset profile, so a key an older string lacks keeps its default
@@ -68,11 +69,13 @@ local function overlay(dst, src)
 	end
 end
 
--- Reset silently, so nothing rebuilds on bare defaults before the string is merged in
-local function applyImported(prof)
+-- Reset silently, so nothing rebuilds on bare defaults before the new profile is merged in
+local function applyImported(prof, withLearned)
 	local p = ns.CDM.db.profile
 	local keep = {}
-	for k in pairs(LEARNED_KEYS) do keep[k] = p[k] end
+	if not withLearned then
+		for k in pairs(LEARNED_KEYS) do keep[k] = p[k] end
+	end
 	ns.CDM.db:ResetProfile(nil, true)
 	overlay(p, prof)
 	for k, v in pairs(keep) do p[k] = v end
@@ -104,6 +107,50 @@ local function deepCopy(t)
 	local out = {}
 	for k, v in pairs(t) do out[k] = type(v) == "table" and deepCopy(v) or v end
 	return out
+end
+
+-- One account-wide slot, so a mistaken import, reset, copy or delete can be undone
+function ns.BackupProfile(name)
+	local d = db()
+	name = name or d:GetCurrentProfile()
+	local src = name == d:GetCurrentProfile() and d.profile or d.profiles[name]
+	if type(src) ~= "table" then return end
+	d.global.profileBackup = { name = name, saved = time(), profile = deepCopy(src) }
+end
+
+local function backupAge(saved)
+	local secs = math.max(1, time() - (tonumber(saved) or time()))
+	if SecondsToTime then return SecondsToTime(secs, false, true, 1) end
+	return tostring(secs)
+end
+
+local function restoreBackup()
+	local d = db()
+	local b = d.global.profileBackup
+	if not (type(b) == "table" and type(b.name) == "string" and type(b.profile) == "table") then
+		say(L["There is no backup yet. One is saved before every import, reset, copy or delete."])
+		return
+	end
+	ns.ShowDialog({
+		text     = L["Restore profile \"%1$s\" as it was %2$s ago and switch to it?"]:format(b.name, backupAge(b.saved)),
+		button1  = YES,
+		button2  = NO,
+		danger   = true,
+		onAccept = function()
+			if d.global.profileBackup ~= b then return end
+			Settings.ClosePicker()
+			-- What the restore replaces becomes the next backup, so a restore can be undone the same way
+			if exists(b.name) then ns.BackupProfile(b.name) end
+			if b.name == d:GetCurrentProfile() then
+				applyImported(deepCopy(b.profile), true)
+			else
+				d.profiles[b.name] = deepCopy(b.profile)
+				d:SetProfile(b.name)
+			end
+			say(L["Restored profile \"%s\"."]:format(b.name))
+			refresh()
+		end,
+	})
 end
 
 local function validName(name)
@@ -156,6 +203,7 @@ local function askCopy(name)
 		onAccept = function()
 			if name ~= db():GetCurrentProfile() and exists(name) then
 				Settings.ClosePicker()
+				ns.BackupProfile()
 				db():CopyProfile(name)
 			end
 		end,
@@ -169,7 +217,10 @@ local function askDelete(name)
 		button2  = NO,
 		danger   = true,
 		onAccept = function()
-			if name ~= db():GetCurrentProfile() and exists(name) then db():DeleteProfile(name) end
+			if name ~= db():GetCurrentProfile() and exists(name) then
+				ns.BackupProfile(name)
+				db():DeleteProfile(name)
+			end
 			refresh()
 		end,
 	})
@@ -183,6 +234,7 @@ local function askReset()
 		danger   = true,
 		onAccept = function()
 			Settings.ClosePicker()
+			ns.BackupProfile()
 			db():ResetProfile()
 		end,
 	})
@@ -201,14 +253,18 @@ local function askImport()
 		hasEditBox = true,
 		danger     = true,
 		onAccept   = function(text)
-			local prof, err = decode(text)
+			local prof, err, flavor = decode(text)
 			if not prof then
 				say(L["Import failed: %s"]:format(err or L["invalid string"]))
 				return
 			end
 			Settings.ClosePicker()
+			ns.BackupProfile()
 			applyImported(prof)
 			say(L["Imported into profile \"%s\"."]:format(db():GetCurrentProfile()))
+			if flavor and flavor ~= ns.Compat.FlavorLabel() then
+				say(L["This string was exported on %s, so its settings for single spells may not match this client."]:format(ns.Compat.FlavorName(flavor)))
+			end
 		end,
 	})
 end
@@ -299,6 +355,7 @@ local function build(self, content)
 	Settings.ButtonRow(self, content, push(self:CreateGroup(content, nil)), {
 		{ L["Export"], export },
 		{ L["Import"], askImport },
+		{ L["Restore Backup"], restoreBackup, L["Undoes the last import, reset, copy or delete. Each of those first saves the profile it changes, and restoring brings that profile back and switches to it. What a restore replaces is saved the same way, so a restore can be undone too."] },
 	})
 	local specs = specCard(self, content, push)
 

@@ -37,6 +37,9 @@ local ui = EUI:NewContext({
 		discordTip      = L["Click to copy the invite link."],
 		testSound       = L["Plays the currently selected sound."],
 		clear           = L["Clear"],
+		search          = L["Search settings"],
+		searchEmpty     = L["No settings match"],
+		searchTitle     = L["Search results"],
 	},
 	getLastTab     = function() local c = charDB() return c and c.lastOptionsTab end,
 	setLastTab     = function(id) local c = charDB() if c then c.lastOptionsTab = id end end,
@@ -102,7 +105,7 @@ function Settings.ButtonRow(self, content, card, list, style)
 	row._euiFill = true
 	local prev
 	for _, b in ipairs(list) do
-		local btn = self:CreateButton(content, b[1], nil, b[2], nil, style)
+		local btn = self:CreateButton(content, b[1], nil, b[2], b[3], style)
 		if prev then btn:SetPoint("LEFT", prev, "RIGHT", ui:Spacing("buttonGap"), 0) else btn:SetPoint("LEFT", row, "LEFT") end
 		prev = btn
 	end
@@ -486,7 +489,7 @@ function Settings.Footer(self, bar)
 			ns.ForEachSurface("RefreshUnlockState", ns.CDM)
 			self:SelectTab(self._current)
 		end,
-		L["Unlock every lane and ready box so you can drag them into place. Backgrounds show while unlocked; lock again to hide the chrome and let clicks pass through."])
+		L["Unlock every lane, ready box and bar frame so you can drag them into place, or right-click one to open its settings. Backgrounds show while unlocked. Lock again to hide the chrome and let clicks pass through."])
 	unlock:SetPoint("LEFT")
 	local pair = {
 		test = self:CreateButton(bar, L["Test"], nil, function() setTest(true) end),
@@ -545,4 +548,22 @@ ns.Options_Rebuild = Settings.ProfileChanged
 function ns.Options_Open(tabID)
 	if not (Settings.frame and Settings.frame:IsShown()) then Settings.Toggle() end
 	if tabID then ui:SelectTab(tabID) end
+end
+
+local framePages = {}
+
+function Settings.FramePage(kind, state, firstTab)
+	framePages[kind] = { state = state, firstTab = firstTab }
+end
+
+-- A page of the same group already open stays open, so only the strip moves to the clicked frame
+function ns.Options_OpenFrame(kind, index)
+	local page = framePages[kind]
+	if not (page and index) then return end
+	closePicker()
+	page.state.index = index
+	ns.Options_Open()
+	local current = ui._current
+	local same = type(current) == "string" and current:sub(1, #kind + 1) == kind .. "."
+	ui:SelectTab(same and current or page.firstTab)
 end

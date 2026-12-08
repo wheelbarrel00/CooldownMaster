@@ -10,8 +10,8 @@ local RELEASES_URL = "https://github.com/wheelbarrel00/CooldownMaster/releases"
 
 local COMMANDS = {
 	{ cmd = "/cm",          desc = L["Open or close the options window (or /cdmaster)"] },
-	{ cmd = "/cm lock",     desc = L["Lock the lane frames"] },
-	{ cmd = "/cm unlock",   desc = L["Unlock the lane frames for moving"] },
+	{ cmd = "/cm lock",     desc = L["Lock every lane, ready box and bar frame"] },
+	{ cmd = "/cm unlock",   desc = L["Unlock every lane, ready box and bar frame for moving"] },
 	{ cmd = "/cm test",     desc = L["Toggle sample cooldowns (set them up in Global > Test Mode)"] },
 	{ cmd = "/cm reset",    desc = L["Reset the current profile to defaults"] },
 	{ cmd = "/cm version",  desc = L["Print the version and game flavor"] },
@@ -56,7 +56,7 @@ local function introCard(self, content, push)
 	local card = push(self:CreateGroup(content, nil))
 	local block = self:CreateTextBlock(content)
 	block:AddLine(ns.CONST.ADDON_DISPLAY, "title")
-	block:AddLine(ns.CONST.VERSION .. "    " .. L["by %s"]:format("Wheelbarrel00") .. "    -    " .. ns.Compat.FlavorLabel(), "hint")
+	block:AddLine(ns.CONST.VERSION .. "    " .. L["by %s"]:format("Wheelbarrel00") .. "    -    " .. ns.Compat.FlavorName(), "hint")
 	block:AddLine(ns.Compat.HAS_BLIZZ_CDM
 		and L["A timeline-style lane cooldown tracker that complements Blizzard's built-in Cooldown Manager."]
 		or L["A timeline-style lane cooldown tracker for your spells, items, and buffs."])

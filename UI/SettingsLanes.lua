@@ -28,7 +28,11 @@ local MODES = {
 	{ value = "SPLIT",    label = L["Split (seconds)"] },
 }
 
-local TRACKING = {
+local SWING_ONLY = ns.Compat.IS_FOREVER
+local TRACKING = SWING_ONLY and {
+	{ value = "NONE",  label = L["None"] },
+	{ value = "SWING", label = L["Swing"] },
+} or {
 	{ value = "NONE",  label = L["None"] },
 	{ value = "GCD",   label = "GCD" },
 	{ value = "SWING", label = L["Swing"] },
@@ -136,18 +140,25 @@ local function buildGeneral(self, content)
 	deps[#deps + 1] = { override, function() return g().autohide end }
 	deps[#deps + 1] = { keep, function() return g().autohide and not lane().overrideAutohide and not g().unlockFrames end }
 
-	-- Secondary Tracking runs only off the retail engine (Era, TBC, MoP), so retail and Forever do not offer it
-	if not ns.Compat.IS_RETAIL then
+	if not ns.Compat.IS_RETAIL or SWING_ONLY then
+		-- A GCD setting carried over from another client reads as None on Forever, where nothing draws it
+		local function trackingKey(k)
+			local raw, write = key(k, "NONE", sync)
+			if not SWING_ONLY then return raw, write end
+			return function() local v = raw() return v == "GCD" and "NONE" or v end, write
+		end
 		card = push(self:CreateGroup(content, L["Secondary Tracking"]))
-		get, set = key("primaryTracking", "NONE", sync)
-		card:Add(self:CreateDropdown(content, L["Primary Tracking"], TRACKING, get, set,
-			L["Fills the whole lane like a progress bar for a recurring timer. GCD follows your global cooldown; Swing follows your main-hand swing timer; None turns it off. Uses the ST color and texture below."]))
+		get, set = trackingKey("primaryTracking")
+		card:Add(self:CreateDropdown(content, L["Primary Tracking"], TRACKING, get, set, SWING_ONLY
+			and L["Fills the whole lane like a progress bar that follows your main-hand swing timer. None turns it off. Uses the ST color and texture below."]
+			or L["Fills the whole lane like a progress bar for a recurring timer. GCD follows your global cooldown; Swing follows your main-hand swing timer; None turns it off. Uses the ST color and texture below."]))
 		get, set = key("primaryReverse")
 		local revP = self:CreateCheckbox(content, L["Reverse Primary"], get, set)
 		card:Add(revP, { dependent = true })
-		get, set = key("secondaryTracking", "NONE", sync)
-		card:Add(self:CreateDropdown(content, L["Secondary Tracking"], TRACKING, get, set,
-			L["A second tracking bar, separate from Primary Tracking. GCD or Swing; None turns it off. Its size and color are the ST (Secondary Tracking) options below."]))
+		get, set = trackingKey("secondaryTracking")
+		card:Add(self:CreateDropdown(content, L["Secondary Tracking"], TRACKING, get, set, SWING_ONLY
+			and L["A second tracking bar, separate from Primary Tracking, that slides along the lane with your main-hand swing timer. None turns it off. Its size and color are the ST (Secondary Tracking) options below."]
+			or L["A second tracking bar, separate from Primary Tracking. GCD or Swing; None turns it off. Its size and color are the ST (Secondary Tracking) options below."]))
 		get, set = key("secondaryReverse")
 		local revS = self:CreateCheckbox(content, L["Reverse Secondary"], get, set)
 		card:Add(revS, { dependent = true })
@@ -162,7 +173,10 @@ local function buildGeneral(self, content)
 		get, set = color("stColor")
 		local stC = self:CreateColorPicker(content, L["ST Color"], get, set, nil, true)
 		for _, c in ipairs({ stW, stH, stT, stC }) do card:Add(c) end
-		local function tracks(k) return function() return (lane()[k] or "NONE") ~= "NONE" end end
+		local function tracks(k)
+			local read = trackingKey(k)
+			return function() return read() ~= "NONE" end
+		end
 		local primary, secondary = tracks("primaryTracking"), tracks("secondaryTracking")
 		local function any() return primary() or secondary() end
 		deps[#deps + 1] = { revP, primary }
@@ -641,6 +655,7 @@ local function buildText(self, content)
 end
 
 ui:RegisterTab({ id = "lanes", title = L["Lanes"], order = 20, icon = Settings.Icon("icon-lanes"), group = true })
+Settings.FramePage("lanes", state, "lanes.general")
 
 local strip = Settings.Strip(state, L["Lane %d"], function(i)
 	local c = ns.CDM.db.profile.lanes[i]

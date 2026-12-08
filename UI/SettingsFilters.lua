@@ -228,6 +228,9 @@ local function emptyText(key)
 	if not on then
 		return L["This category is switched off, so none of its cooldowns show on a lane or a bar, or pop a ready box.\nTick Track this category above to switch it on."]
 	end
+	if key == "buffs" and not ns.Compat.HAS_BLIZZ_CDM then
+		return L["No buffs seen yet.\nA buff is listed here once it has been up on you, and stays listed after a /reload."]
+	end
 	return L["No spells discovered yet for this category.\nLog in or /reload to populate the list."]
 end
 
@@ -739,7 +742,7 @@ local function buildCategory(key)
 					intro.title:SetText(L["Learning your offensives"])
 				else
 					intro.title:SetText(L["Offensives is turned off"])
-					how = L["This category tracks the harmful effects you put on your target - damage-over-time effects, and debuffs like stuns - so each one travels a lane and pops a ready box when it drops. Nothing in this category is tracked while it is switched off - tick Track this category above to switch it on.\n\n"] .. how
+					how = L["This category tracks the harmful effects you put on your target - damage-over-time effects, and debuffs like stuns - so each one travels a lane and pops a ready box when it drops. Nothing in this category is tracked while it is switched off - tick Track this category above to switch it on."] .. "\n\n" .. how
 				end
 				intro.body:SetText(how)
 				intro.card:Layout()

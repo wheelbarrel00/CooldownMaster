@@ -214,6 +214,7 @@ local function buildText(self, content)
 end
 
 ui:RegisterTab({ id = "bars", title = L["Bars"], order = 40, icon = Settings.Icon("icon-bars"), group = true })
+Settings.FramePage("bars", state, "bars.general")
 
 local strip = Settings.Strip(state, L["Bars %d"], function(i)
 	local c = ns.CDM.db.profile.barFrames[i]

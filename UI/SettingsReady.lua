@@ -207,6 +207,7 @@ local function buildHighlight(self, content)
 end
 
 ui:RegisterTab({ id = "ready", title = L["Ready"], order = 30, icon = Settings.Icon("icon-ready"), group = true })
+Settings.FramePage("ready", state, "ready.general")
 
 local strip = Settings.Strip(state, L["Box %d"], function(i)
 	local c = ns.CDM.db.profile.readyFrames[i]
