@@ -161,11 +161,7 @@ local function rescaleFrames(v)
 			end
 		end
 	end
-	for i = 1, 3 do
-		if ns.Lanes_ApplyConfig then ns.Lanes_ApplyConfig(i) end
-		if ns.ReadyFrames_ApplyConfig then ns.ReadyFrames_ApplyConfig(i) end
-		if ns.Bars_ApplyConfig then ns.Bars_ApplyConfig(i) end
-	end
+	for i = 1, 3 do ns.ForEachSurface("ApplyConfig", i) end
 end
 
 local function scaleCard(self, content, stack)

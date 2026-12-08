@@ -57,10 +57,6 @@ function ns.Compat.GetSpecInfo(index)
 	if GetSpecializationInfo then return GetSpecializationInfo(index) end
 end
 
-function ns.Compat.UseBlizzardCDM()
-	return ns.Compat.HAS_BLIZZ_CDM
-end
-
 function ns.Compat.FlavorLabel()
 	if ns.Compat.IS_FOREVER then return "Forever"            end
 	if ns.Compat.IS_RETAIL  then return "Retail (Midnight)" end

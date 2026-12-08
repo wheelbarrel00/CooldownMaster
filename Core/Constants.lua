@@ -4,8 +4,7 @@ local L = ns.L
 ns.CONST = {
 	ADDON_NAME       = "CooldownMaster",
 	ADDON_DISPLAY    = "Cooldown Master",
-	ADDON_SHORT      = "CDM",
-	VERSION          = "2.1.3",
+	VERSION          = "2.1.4",
 
 	SLASH_COMMANDS   = { "cdmaster", "cooldownmaster", "cm" },
 
@@ -73,6 +72,9 @@ ns.CONST = {
 	-- Ceiling a bar frame's Show Extremely Long Cooldowns raises the category Ignore Threshold to.
 	LONG_COOLDOWN_MAX = 3600,
 
+	-- Two entries count as one shared cooldown if they started together and end within this window. The slack keeps a learned-vs-baseline duration mismatch from un-merging. Lanes, bars and ready pops dedupe on it, and the restored last-used item match borrows it.
+	SHARED_CD_TOL    = 0.5,
+
 	-- Offensives and Custom are omitted - no donor pool to demo from, and a fake Custom would look like a live timer.
 	TEST_TYPES = {
 		{ value = "mixed",     text = L["Mixed"],      category = nil },
@@ -113,6 +115,23 @@ function ns.ForEachSurface(suffix, ...)
 		local fn = ns[ns.SURFACES[i] .. "_" .. suffix]
 		if fn then fn(...) end
 	end
+end
+
+
+-- A caught error goes to the game's error handler, which !BugGrabber replaces for BugSack, once per distinct message, capped so a varying message cannot grow the table.
+local reportedErrors, reportedCount = {}, 0
+function ns.ReportError(err)
+	local key = tostring(err)
+	if reportedErrors[key] or reportedCount >= 20 then return err end
+	reportedErrors[key] = true
+	reportedCount = reportedCount + 1
+	local handler = geterrorhandler and geterrorhandler()
+	if handler then
+		pcall(handler, key)
+	elseif io and io.stderr then
+		io.stderr:write(key, "\n")
+	end
+	return err
 end
 
 

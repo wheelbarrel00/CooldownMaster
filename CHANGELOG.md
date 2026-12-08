@@ -1,5 +1,19 @@
 # Cooldown Master Changelog
 
+## 2.1.4 (2026-12-07) — Ready sounds, a quieter combat log and the 12.2.0 TOC
+
+### Improvements
+
+- **Ready sounds now play on the game's Master channel.** They follow your Master Volume instead of the Sound Effects slider, so you hear them even with game sound effects turned down or off. To silence them, set Ready Sound and Highlight Sound to None on the Ready page.
+
+- **Several cooldowns coming ready at once no longer stack their sound.** When two or more pop at the same moment with the same sound, it plays once instead of stacking into one loud burst.
+
+- **Classic Era, Burning Crusade Classic and Mists of Pandaria Classic: Offensives listens to the combat log only while it is turned on.** Offensives is off by default, so most players no longer pay for it reading the constant stream of combat log events in a busy group or raid. Turning it on under Filters > Offensives starts it listening at once. A lane's Swing timer still uses the combat log while one is set.
+
+- **Cooldown Master keeps your lanes and bars moving if one of its own steps runs into an error.** Each step now runs on its own, so an error in one no longer stops the others or the drawing, and the error goes once to BugSack, or to the game's error display when Display Lua Errors is on, so it can be reported. An error while updating your saved settings at login or on a profile switch no longer stops the rest of the load either.
+
+- **Retail TOC update for the upcoming 12.2.0 patch.** The retail `.toc` now lists 12.1.7 and the upcoming 12.2.0, so Cooldown Master does not show as out of date when that patch arrives.
+
 ## 2.1.3 (2026-11-23) — Slice and Dice mid-fight on WoW Forever
 
 ### Improvements

@@ -21,9 +21,9 @@ end
 
 
 -- Disabling a group in Masque re-skins its buttons with the DEFAULT skin rather than releasing
--- them (Group.lua __Disable), which resets the icon TexCoord and leaves our border zeroed. Nothing
--- re-asserts either, so a disabled group has to read as unskinned or Icon Zoom and the icon border
--- options stay dead for the rest of the session. Disabling the parent cascades this flag to us.
+-- them (Group.lua __Disable), and nothing restores them, so a disabled group has to read as
+-- unskinned or Icon Zoom and the icon border options stay dead for the rest of the session.
+-- Disabling the parent cascades this flag to us.
 function ns.Masque_IsSkinned(owner)
 	if not (owner and owner._msqSkinned) then return false end
 	local group = owner._msqGroup

@@ -12,7 +12,6 @@ CDM.version = ns.CONST.VERSION
 CDM.lanes = {}
 CDM.readyFrames = {}
 CDM.barFrames = {}
-CDM.cooldowns = {}
 -- Free-lists for frame reuse (WoW never GC's frames): `lanes`/`readyFrames` hold the
 -- active ones, the pools hold every frame ever built so rebuilds reuse not recreate.
 CDM.lanePool = {}
@@ -29,8 +28,7 @@ function CDM:OnInitialize()
 	-- In db.char so the spec-to-profile map survives a profile switch. Empty means no auto-switch.
 	self.db.char.specProfiles = self.db.char.specProfiles or {}
 
-	self:MigrateV030()
-	self:MigrateReadyBoxAlpha()
+	self:RunMigrations()
 
 	if next(self.db.profile.classColors) == nil then
 		for class, rgb in pairs(ns.CONST.CLASS_COLORS) do
@@ -57,11 +55,11 @@ function CDM:MigrateV030()
 	if not p then return end
 
 	-- Dead diagnostic key: /cm curvetest writes db.profile._curveProbe for same-session
-	-- inspection; clear it on load so it never ships permanently in saved variables.
+	-- inspection. Clear it on load so it never ships permanently in saved variables.
 	if p._curveProbe ~= nil then p._curveProbe = nil end
 
-	-- Prune empty per-spell override tables a prior build persisted just from viewing the
-	-- Filters list; they carry no settings (GetSpellOverride no longer creates them).
+	-- Prune empty per-spell override tables an older build persisted just from viewing the
+	-- Filters list. They carry no settings.
 	if type(p.spellOverrides) == "table" then
 		for id, ov in pairs(p.spellOverrides) do
 			if type(ov) == "table" and next(ov) == nil then
@@ -112,14 +110,22 @@ function CDM:MigrateReadyBoxAlpha()
 end
 
 
+-- A migration that throws on a malformed saved table must not stop the load or the profile switch around it.
+function CDM:RunMigrations()
+	local ok, err = pcall(self.MigrateV030, self)
+	if not ok then ns.ReportError(err) end
+	ok, err = pcall(self.MigrateReadyBoxAlpha, self)
+	if not ok then ns.ReportError(err) end
+end
+
+
 function CDM:ApplyProfile()
 	if next(self.db.profile.classColors) == nil then
 		for class, rgb in pairs(ns.CONST.CLASS_COLORS) do
 			self.db.profile.classColors[class] = { r = rgb.r, g = rgb.g, b = rgb.b }
 		end
 	end
-	self:MigrateV030()
-	self:MigrateReadyBoxAlpha()
+	self:RunMigrations()
 	-- Learned durations are per-profile. Without this a manual switch runs on the old profile's values until the next zoning.
 	if ns.Engine and ns.Engine.LoadPersistedDurations then
 		ns.Engine:LoadPersistedDurations()
@@ -159,8 +165,7 @@ end
 function CDM:OnEnable()
 	self:RegisterEvent("PLAYER_LOGIN",          "OnPlayerLogin")
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", "OnEnteringWorld")
-	-- Specs exist on retail + MoP only; gate registration so spec-less flavors
-	-- (Era/TBC) don't register an unknown event.
+	-- Specs exist on retail and MoP only. Era and TBC must not register an unknown event.
 	if ns.Compat.GetNumSpecs() then
 		self:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED", "OnSpecChanged")
 	end
@@ -183,9 +188,6 @@ function CDM:OnPlayerLogin()
 end
 
 
--- Switch to the profile mapped to the active spec (Profiles tab > Auto-switch by
--- Specialization). No-op when unmapped, already active, the spec API is absent
--- (Classic), or the mapped profile was deleted.
 function CDM:ApplySpecProfile()
 	if not self.db.char.specProfiles then return end
 	local idx = ns.Compat.GetSpecIndex()

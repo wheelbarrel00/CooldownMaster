@@ -28,16 +28,28 @@ local function PlayReadySound(name)
 	for _, s in ipairs(READY_BUILTIN_SOUNDS) do
 		if s.name == name then
 			local kit = _G.SOUNDKIT and _G.SOUNDKIT[s.kit]
-			if kit then pcall(PlaySound, kit, "SFX") end
+			if kit then pcall(PlaySound, kit, "Master") end
 			return
 		end
 	end
 	if LSM then
 		local path = LSM:Fetch("sound", name)
-		if path then pcall(PlaySoundFile, path, "SFX") end
+		if path then pcall(PlaySoundFile, path, "Master") end
 	end
 end
 ns.ReadyFrames_PreviewSound = PlayReadySound
+
+-- Several cooldowns popping together would stack the same sound into one loud burst.
+local POP_SOUND_GAP = 0.25
+local popSoundAt = {}
+local function PlayPopSound(name)
+	if not name or name == "None" then return end
+	local now = GetTime()
+	local last = popSoundAt[name]
+	if last and now - last < POP_SOUND_GAP then return end
+	popSoundAt[name] = now
+	PlayReadySound(name)
+end
 
 local function AcquireReadyIcon(f, index)
 	local pool = f.iconPool
@@ -89,7 +101,7 @@ local function AcquireReadyIcon(f, index)
 	btn.hl:Hide()
 
 	-- Full-icon glow so the highlight fills the icon, not just its edge (the border texture
-	-- alone leaves the center empty). Additive, colored to match; the border carries the flash.
+	-- alone leaves the center empty). Additive and colored to match. The border carries the flash.
 	btn.hlFill = btn:CreateTexture(nil, "OVERLAY")
 	btn.hlFill:SetTexture("Interface\\Buttons\\WHITE8x8")
 	btn.hlFill:SetBlendMode("ADD")
@@ -143,8 +155,8 @@ local function ApplyIconHighlight(btn, cfg, important)
 		btn.hlFill:SetAlpha((c.a or 0.6) * 0.5)
 		btn.hlFill:Show()
 	end
-	-- BORDER is static; GLOW / FLASH / BORDER_FLASH pulse (we deliberately avoid the
-	-- deprecated Blizzard ActionButton glow API, which is gone on some flavors).
+	-- BORDER is static, GLOW / FLASH / BORDER_FLASH pulse. The deprecated Blizzard ActionButton
+	-- glow API is avoided on purpose, as it is gone on some flavors.
 	if style ~= "BORDER" and btn.hlFlash then
 		btn.hlFlash:Play()
 	end
@@ -203,8 +215,8 @@ end
 
 
 -- A ready box normally hides once it goes empty. Keep it up while test mode runs or when global
--- autohide is OFF (autohide-off means always shown, mirroring the lanes). Unlock no longer keeps
--- it up -- an empty box autohides while unlocked too, and its drag handle keeps it movable.
+-- autohide is OFF (autohide-off means always shown, mirroring the lanes). An empty box autohides
+-- while unlocked too, and its drag handle keeps it movable.
 local function ReadyBoxKeepShown(g)
 	if not g then return false end
 	if ns.Engine and ns.Engine.testActive then return true end
@@ -601,7 +613,7 @@ end
 
 
 -- Resolve which ready box a spell pops into: per-spell override -> category default -> off.
--- Box index 1/2/3; 0 (or an unmapped category) = off.
+-- Box index 1/2/3. 0 (or an unmapped category) = off.
 local function ResolveReadyBox(addon, spellID, category)
 	local profile = addon.db and addon.db.profile
 	if not profile then return 0 end
@@ -625,7 +637,7 @@ function ns.ReadyFrames_OnReadyTransition(spellID, entry)
 	local addon = ns.CDM
 	if not addon then return end
 
-	-- Honor the same Filters visibility as the lanes; don't leak hidden spells back on screen.
+	-- Honor the same Filters visibility as the lanes, so hidden spells never leak back on screen.
 	local eng = ns.Engine
 	if eng and eng.IsSpellVisible and not eng:IsSpellVisible(spellID, entry.category) then
 		return
@@ -685,14 +697,14 @@ function ns.ReadyFrames_OnReadyTransition(spellID, entry)
 					b.pulse:Play()
 				end
 				ApplyIconHighlight(b, cfg, important)
-				PlayReadySound(important and cfg.highlightSound or cfg.normalSound)
+				PlayPopSound(important and cfg.highlightSound or cfg.normalSound)
 				return
 			end
 		end
 	end
 
 	-- Cap concurrent pops for this box: at the limit, recycle the non-pinned icon closest to
-	-- fading so the freshest ready always surfaces; drop the new pop if all slots are pinned.
+	-- fading so the freshest ready always surfaces. Drop the new pop if all slots are pinned.
 	local maxIcons = cfg.maxIcons or 10
 	if maxIcons > 0 then
 		local visible, evict, evictTime = 0, nil, nil
@@ -756,7 +768,7 @@ function ns.ReadyFrames_OnReadyTransition(spellID, entry)
 
 	RelayoutReadyFrame(target)
 
-	PlayReadySound(important and cfg.highlightSound or cfg.normalSound)
+	PlayPopSound(important and cfg.highlightSound or cfg.normalSound)
 end
 
 
@@ -778,7 +790,7 @@ end
 
 
 -- Re-evaluate each box's shown state after an autohide toggle. Relayout shows a box that
--- should now stay up (autohide off); one that should now hide when empty is left to the
+-- should now stay up (autohide off). One that should now hide when empty is left to the
 -- OnUpdate box-fade, which runs while it is still shown.
 function ns.ReadyFrames_RefreshVisibility()
 	local addon = ns.CDM

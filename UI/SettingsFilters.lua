@@ -675,7 +675,10 @@ local function defaultsCard(self, content, push, key, deps, afterShowByDefault)
 	local first = #content._controls + 1
 
 	local card = push(self:CreateGroup(content, L["Defaults"]))
-	local get, set = Q.key("enabled", true, function() content._sync() end)
+	local get, set = Q.key("enabled", true, function()
+		content._sync()
+		if ns.Engine and ns.Engine.SyncCombatLog then ns.Engine:SyncCombatLog() end
+	end)
 	card:Add(self:CreateCheckbox(content, L["Track this category"], get, set,
 		L["Untick to stop tracking this whole category. None of its cooldowns show on a lane or a bar, or pop a ready frame."]))
 	local function dep(c)
@@ -796,13 +799,13 @@ local function deleteCustom(id)
 	local p = profile()
 	if p.customCooldowns and p.customCooldowns.defs then p.customCooldowns.defs[id] = nil end
 	if p.spellOverrides then p.spellOverrides[id] = nil end
-	if ns.Engine and ns.Engine.entries then ns.Engine.entries[id] = nil end
+	if ns.Engine and ns.Engine.ForgetCustom then ns.Engine:ForgetCustom(id) end
 end
 
 local function setCustomEnabled(def, v)
 	def.enabled = v
 	rebuildCustom()
-	if not v and ns.Engine and ns.Engine.entries then ns.Engine.entries[def.id] = nil end
+	if not v and ns.Engine and ns.Engine.ForgetCustom then ns.Engine:ForgetCustom(def.id) end
 end
 
 local function askDelete(id, after)

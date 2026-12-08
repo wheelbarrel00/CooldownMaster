@@ -24,7 +24,6 @@ Engine.ignoredOffUntil = {}   -- [spellID] = GetTime cutoff a manual forget sets
 Engine._liveInsts      = {}   -- [auraInstanceID] = true, target-wide drop-detection only, no identity (secret in combat). Empties = the target lost all of our dots
 Engine._offLearnInsts  = {}   -- [auraInstanceID] = true, instances captured during a /cm offlearn window, resolved to their cast out of combat
 Engine._reanchorAt     = {}   -- [spellID] = last re-anchor GetTime, debounces a proc/Divine-Toll recast burst that would otherwise freeze a dot at the lane start
-Engine.cdIDToSpellID   = {}
 Engine.knownDurations  = {}   -- learned out of combat and persisted, talent-adjusted, overrides baseline
 Engine.observedDurations = {} -- learned in combat from a spell's full observed lifetime. Below a trusted known and above baseline, and capped by LateSpanCap on Forever
 Engine._seenReady      = {}   -- spellIDs seen off their own cooldown this session, which gates trusting an observed span
@@ -92,11 +91,9 @@ local MAX_DURATION = 600
 -- its baseline instead of extrapolating from ~1.5s and snapping to the ready edge with time left.
 local MIN_TRUSTED_DURATION = 2.5
 
-local READY_BLACKOUT_GRACE = 3      -- grace (s) after a loading screen; cooldowns re-sync late
+local READY_BLACKOUT_GRACE = 3      -- seconds after a loading screen, because cooldowns re-sync late
 local READY_MAX_POPS_PER_SCAN = 3   -- more ready edges than this in one scan = a blackout, not real
--- Two ready edges count as one shared cooldown if they started together and end within this
--- window; mirrors the lane dedupe (UI/Lanes.lua) so ready pops collapse the same way.
-local SHARED_CD_TOL = 0.5
+local SHARED_CD_TOL = ns.CONST.SHARED_CD_TOL
 
 -- Same start+end alone is NOT a shared cooldown: two independent same-duration abilities fired
 -- together (e.g. Arcane Power + Icy Veins) must not merge. Spells match on name, items on exact start.
@@ -119,7 +116,7 @@ function ns.IsLastUsedItem(e)
 	return Engine.itemUseSpell[e.itemID] == spellID
 end
 
--- Baseline (no haste/talent) cooldowns; a learned read overrides these because
+-- Baseline (no haste/talent) cooldowns. A learned read overrides these because
 -- it accounts for talent modifications. Covers Paladin (Ret) and Mage (all specs).
 local FALLBACK_DURATIONS = {
 	[375576] = 60,   -- Divine Toll
@@ -138,17 +135,17 @@ local FALLBACK_DURATIONS = {
 	[31884]  = 120,  -- Avenging Wrath / Crusade
 	[31935]  = 15,   -- Avenger's Shield
 	[26573]  = 9,    -- Consecration
-	[184662] = 120,  -- Shield of the Righteous (charge-based)
+	[184662] = 120,  -- Shield of the Righteous
 	[407480] = 6,    -- Templar Strike
 	[407627] = 6,    -- Templar Slash
-	[20271]  = 12,   -- Judgment (charge-based)
-	[184575] = 10,   -- Blade of Justice (charge-based)
+	[20271]  = 12,   -- Judgment
+	[184575] = 10,   -- Blade of Justice
 	[24275]  = 7.5,  -- Hammer of Wrath
 	[410126] = 60,   -- Searing Glare
 
-	[122]    = 30,   -- Frost Nova (charge-based with talent)
+	[122]    = 30,   -- Frost Nova
 	[1953]   = 15,   -- Blink
-	[212653] = 25,   -- Shimmer (charge-based; replaces Blink)
+	[212653] = 25,   -- Shimmer, replaces Blink
 	[2139]   = 24,   -- Counterspell
 	[45438]  = 240,  -- Ice Block
 	[55342]  = 120,  -- Mirror Image
@@ -170,8 +167,8 @@ local FALLBACK_DURATIONS = {
 	[153626] = 60,   -- Arcane Orb (talent)
 
 	[190319] = 120,  -- Combustion
-	[257541] = 25,   -- Phoenix Flames (charge-based)
-	[108853] = 12,   -- Fire Blast (charge-based)
+	[257541] = 25,   -- Phoenix Flames
+	[108853] = 12,   -- Fire Blast
 	[31661]  = 20,   -- Dragon's Breath
 	[153561] = 45,   -- Meteor
 	[157981] = 25,   -- Blast Wave
@@ -200,7 +197,7 @@ local function GetSpellNameIcon(spellID)
 end
 
 
--- A secret value used as a table key poisons the table, so nothing read off an aura record is trusted.
+-- A secret used as a table key throws, so nothing read off an aura record is trusted.
 local function PlainOrNil(v)
 	local iss = _G.issecretvalue
 	if iss and iss(v) then return nil end
@@ -247,7 +244,7 @@ local function GetTargetDebuff(i)
 end
 
 
--- Instant path: nil until the item is cached; addItem's ItemMixin fills it in async.
+-- Instant path: nil until the item is cached. addItem's ItemMixin fills it in async.
 local function GetItemNameIcon(itemID)
 	if not (C_Item and C_Item.GetItemInfo) then return nil, nil end
 	local name = C_Item.GetItemInfo(itemID)
@@ -267,7 +264,7 @@ end
 
 
 -- Collapse the cast's UNIT_SPELLCAST_SUCCEEDED + SPELL_UPDATE_COOLDOWN (and proc
--- bursts) into one ScanSpells; each scan allocates a table per tracked spell, so
+-- bursts) into one ScanSpells. Each scan allocates a table per tracked spell, so
 -- scan count is the dominant GC knob.
 local SCAN_DEBOUNCE = 0.1
 local function ScheduleDeferredScan()
@@ -347,23 +344,16 @@ function Engine:CountTracked()
 end
 
 
-function Engine:Wipe()
-	wipe(self.entries)
-end
-
-
 function Engine:GetActiveEntries()
 	return self.entries
 end
 
 
--- Persisted to AceDB so each spell is observed once ever, surviving /reload and login.
-
 function Engine:LoadPersistedDurations()
 	local addon = ns.CDM
 	if not (addon and addon.db) then return end
 	-- Start from the active profile alone: every learn is persisted the moment it happens, so
-	-- nothing is lost, and a previously active profile's knowns can no longer skew BestDuration
+	-- nothing is lost, and another profile's knowns cannot skew BestDuration
 	-- or mis-trigger the observed-duration purge below after a manual profile switch.
 	wipe(self.knownDurations)
 	wipe(self.observedDurations)
@@ -389,8 +379,8 @@ function Engine:LoadPersistedDurations()
 		if type(spellID) == "number" and type(duration) == "number"
 			and duration >= MIN_TRUSTED_DURATION
 			-- A span several times the precise out-of-combat read is a spam artifact from
-			-- before charge recasts re-anchored the entry (one entry lived across many casts);
-			-- keep observed only when it's plausibly a single real cooldown.
+			-- before charge recasts re-anchored the entry (one entry lived across many casts).
+			-- Keep observed only when it's plausibly a single real cooldown.
 			and not (known and duration > known * 3) then
 			self.observedDurations[spellID] = duration
 		elseif type(spellID) == "number" then
@@ -588,18 +578,14 @@ local function ReadBaseCooldownSeconds(spellID)
 	local issecret = _G.issecretvalue
 	if issecret and issecret(cdMS) then return nil end
 	if type(cdMS) ~= "number" then return nil end
-	-- Skip GCD-length/zero (charge spells report 0 here; recharge is learned instead).
+	-- Charge spells report 0 here, so their recharge is learned instead.
 	if cdMS <= 1500 then return nil end
 	return cdMS / 1000
 end
 
 
 function Engine:SeedBaselineDurations()
-	if type(GetSpellBaseCooldown) ~= "function" then
-		self._seedAPIPresent = false
-		return
-	end
-	self._seedAPIPresent = true
+	if type(GetSpellBaseCooldown) ~= "function" then return end
 
 	for spellID in pairs(self.trackedSpells) do
 		-- Forever seeds every spell, since a profile switch reloads the known lengths without a rebuild and its late-span cap needs a length to fall back on.
@@ -749,7 +735,6 @@ function Engine:BuildTrackedSpells()
 	end
 
 	wipe(self.trackedSpells)
-	wipe(self.cdIDToSpellID)
 
 	if not ns.Compat.HAS_BLIZZ_CDM then
 		self:BuildTrackedSpellsClassic()
@@ -790,7 +775,6 @@ function Engine:BuildTrackedSpells()
 							cooldownID = cooldownID,
 						}
 					end
-					self.cdIDToSpellID[cooldownID] = effectiveID
 				end
 			end
 		end
@@ -835,7 +819,7 @@ function Engine:BuildTrackedSpellsClassic()
 	local function consider(spellID)
 		if not spellID or self.trackedSpells[spellID] then return end
 		-- The spellbook enumerates inactive-spec tabs too (a Blood DK sees Frost's Pillar of
-		-- Frost); IsPlayerSpell keeps only what the active spec can actually cast.
+		-- Frost). IsPlayerSpell keeps only what the active spec can actually cast.
 		if IsPlayerSpell and not IsPlayerSpell(spellID) then return end
 		local cdMS, gcdMS = GetSpellBaseCooldown(spellID)
 		-- First known on-GCD, no-cooldown spell doubles as a GCD probe: its live cooldown
@@ -845,7 +829,7 @@ function Engine:BuildTrackedSpellsClassic()
 		end
 		if not cdMS or cdMS <= 0 or cdMS <= (gcdMS or 0) then return end
 		local name, icon = GetSpellNameIcon(spellID)
-		-- MoP ships per-spec spell variants under one name (Soul Reaper x3); dedupe by name.
+		-- MoP ships per-spec spell variants under one name (Soul Reaper x3), so dedupe by name.
 		if not name or seenNames[name] then return end
 		seenNames[name] = spellID
 		local cat = ns.CONST.CLASSIC_UTILITY_SPELLS[spellID] and 1 or 0
@@ -886,7 +870,7 @@ function Engine:ApplyBuffTracking()
 	if ns.Compat.HAS_BLIZZ_CDM then return end
 	local p = ns.CDM and ns.CDM.db and ns.CDM.db.profile
 	local overrides = p and p.spellOverrides
-	-- Removing the currently-iterated key is safe under pairs; only the buff key is ever removed.
+	-- Removing the currently-iterated key is safe under pairs. Only the buff key is ever removed.
 	for id, t in pairs(self.trackedSpells) do
 		if t.buffSpellID then
 			local ov = overrides and overrides[t.buffSpellID]
@@ -1322,7 +1306,7 @@ function Engine:RestartBuffFromCast(spellID, castGUID)
 end
 
 
--- Classic only ([destGUID] = { [spellID] = { start, duration } }): a hostile unit's GUID is secret on retail, and a secret table key poisons the table.
+-- Classic only ([destGUID] = { [spellID] = { start, duration } }). A hostile unit's GUID is secret on retail, and a secret table key throws.
 local debuffs = {}
 local playerGUID
 
@@ -1403,6 +1387,7 @@ function Engine:RebuildOffensiveEntries()
 		return self:ReseedTargetAuras()
 	end
 
+	self:SyncCombatLog()
 	self:ClearOffensiveEntries()
 	if not self._trackedBuilt or self.testActive then return end
 	if not self:IsCategoryEnabled(ns.CONST.OFFENSIVE_CATEGORY) then return end
@@ -2182,7 +2167,24 @@ function Engine:ResetAuraLog()
 end
 
 
+-- This frame's combat log feeds only Offensives and fires constantly in a group, so it listens only while that category is on.
+function Engine:SyncCombatLog()
+	local f = self.auraLogFrame
+	if not (f and ns.Compat.HAS_COMBAT_LOG) then return end
+	local want = self:IsCategoryEnabled(ns.CONST.OFFENSIVE_CATEGORY)
+	if want == self._combatLogOn then return end
+	self._combatLogOn = want
+	if want then
+		f:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+	else
+		f:UnregisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+		wipe(debuffs)
+	end
+end
+
+
 function Engine:ScanOffensives()
+	self:SyncCombatLog()
 	if self.testActive or not self._trackedBuilt then return end
 
 	if not self:IsCategoryEnabled(ns.CONST.OFFENSIVE_CATEGORY) then
@@ -3263,7 +3265,7 @@ local function ReadTotalDuration(dObj)
 	if dObj.GetTotalDuration then
 		local v = dObj:GetTotalDuration()
 		-- Can come back secret even out of combat lockdown (instances, or a scan landing on
-		-- the combat-end boundary); returning it would let the caller's compare taint-throw.
+		-- the combat-end boundary). Returning it would let the caller's compare taint-throw.
 		local issecret = _G.issecretvalue
 		if issecret and issecret(v) then return nil end
 		return v
@@ -3380,8 +3382,8 @@ function Engine:OnTrackedCast(spellID)
 	local tracked = self.trackedSpells and self.trackedSpells[spellID]
 	if not tracked and C_Spell and C_Spell.GetBaseSpell then
 		-- Override casts (Templar Slash firing for tracked Templar Strike) arrive under their
-		-- own ID; map back to the tracked base so the shared cooldown still re-anchors.
-		-- C_Spell.GetBaseSpell is the Midnight API (Skiron/ToxiUI use it; FindBaseSpellByID is dead).
+		-- own ID. Map back to the tracked base so the shared cooldown still re-anchors.
+		-- C_Spell.GetBaseSpell is the Midnight API (Skiron and ToxiUI use it, FindBaseSpellByID is dead).
 		local base = C_Spell.GetBaseSpell(spellID)
 		if base and base ~= spellID and self.trackedSpells[base] then
 			spellID, tracked = base, self.trackedSpells[base]
@@ -3509,7 +3511,7 @@ end
 
 
 -- Sort ready edges by cooldown start (then spellID) so shared-cooldown siblings are
--- contiguous and the lowest spellID leads its group; module-level to avoid a per-scan closure.
+-- contiguous and the lowest spellID leads its group. Module-level to avoid a per-scan closure.
 local function ByReadyEdge(a, b)
 	local ea, eb = Engine.entries[a], Engine.entries[b]
 	local sa = (ea and ea.startTime) or 0
@@ -3798,7 +3800,7 @@ function Engine:ScanSpells()
 end
 
 
--- Bag items poll by itemID via C_Container; equipped trinkets poll by inventory slot.
+-- Bag items poll by itemID via C_Container, equipped trinkets by inventory slot.
 function Engine:PollOneItem(itemID, tracked)
 	local startTime, duration
 	if tracked and tracked.slot then
@@ -3814,7 +3816,7 @@ function Engine:PollOneItem(itemID, tracked)
 	-- zero-duration, which the checks below drop anyway, and acting on it can hide a real cooldown.
 
 	if not startTime or not duration then return false end
-	if duration <= 1.5 then return false end   -- skip GCD-length cooldowns
+	if duration <= 1.5 then return false end
 	if startTime <= 0 then return false end
 
 	local endTime = startTime + duration
@@ -4165,6 +4167,11 @@ function Engine:ClearCustomEntries()
 end
 
 
+function Engine:ForgetCustom(id)
+	self.entries[id] = nil
+end
+
+
 function Engine:FireCustomSpellTrigger(spellID)
 	local defs = customSpellTriggers[spellID]
 	if not defs then return end
@@ -4304,87 +4311,117 @@ function Engine:ScanOverdueEntries(now)
 	end
 end
 
+local tickNow, tickBlackout = 0, false
+
+-- Customs have no cooldown-API edge, so the tick owns their ready pop. It runs in Test Mode too, because customs
+-- survive the demo and would otherwise pop stale the moment it ends.
+local function TickCustoms()
+	if tickBlackout then return end
+	local self = Engine
+	for id, entry in pairs(self.entries) do
+		if entry._source == "custom" and entry.endTime and tickNow >= entry.endTime then
+			if ns.ReadyFrames_OnReadyTransition then
+				ns.ReadyFrames_OnReadyTransition(id, entry)
+			end
+			self.entries[id] = nil
+		end
+	end
+end
+
+-- Forever pauses the buff scan for a whole fight, so nothing else retires a buff whose timer ran out.
+local function TickForeverBuffs()
+	if tickBlackout or not (ns.Compat.IS_FOREVER and InCombatLockdown()) then return end
+	local self = Engine
+	for id, entry in pairs(self.entries) do
+		if entry._source == "buff" and entry.endTime and tickNow >= entry.endTime then
+			-- Dead-ness may read secret on this engine, and a boolean test on a secret boolean throws.
+			local dead = PlainOrNil(UnitIsDeadOrGhost("player"))
+			if not entry._inferred and not entry.buffSpellID and not RankBuffEndsQuietly(entry, id) and not dead
+				and self:IsSpellVisible(id, 2) and ns.ReadyFrames_OnReadyTransition then
+				ns.ReadyFrames_OnReadyTransition(id, entry)
+			end
+			self.entries[id] = nil
+		end
+	end
+end
+
+-- Run ahead of the Test Mode step. No scan runs during a test, so a wait begun before it could complete at StopTestMode's rescan.
+local function TickBrokenWaits()
+	if ns.Compat.IS_FOREVER then Engine:DropBrokenWaits() end
+end
+
+local function TickTestMode()
+	local self = Engine
+	local loop = ns.CDM.db.profile.global.testLoop ~= false
+	local remaining = 0
+	for spellID, entry in pairs(self.entries) do
+		if entry._source == "test" then
+			if entry.endTime and tickNow >= entry.endTime then
+				if ns.ReadyFrames_OnReadyTransition then
+					ns.ReadyFrames_OnReadyTransition(spellID, entry)
+				end
+				if loop then
+					local dur = entry._testDur or entry.duration or 30
+					entry.startTime = tickNow
+					entry.duration  = dur
+					entry.endTime   = tickNow + dur
+					remaining = remaining + 1
+				else
+					self.entries[spellID] = nil
+				end
+			else
+				remaining = remaining + 1
+			end
+		end
+	end
+	-- With looping off the demo drains, and leaving testActive set would suspend every real
+	-- data path (they all early-out on it). Toggle outside the loop - StopTestMode rescans.
+	if remaining == 0 then
+		ns.CDM:ToggleTestMode()
+	end
+end
+
+local function TickOffensivePops()
+	Engine:FlushOffensivePops()
+end
+
+local function TickOverdue()
+	if ns.Compat.IS_FOREVER and not tickBlackout then Engine:ScanOverdueEntries(tickNow) end
+end
+
+-- A 1 Hz safety net for edges no event reports. A full scan every tick allocated ~400 tables a second at 40 spells, and the item and Offensives polls sit on other ticks to avoid a hitch.
+local function TickScans()
+	local self = Engine
+	self._scanCounter = (self._scanCounter or 0) + 1
+	if self._scanCounter == 5 then
+		self:PollAllItems()
+	elseif self._scanCounter == 8 then
+		self:ScanOffensives()
+	elseif self._scanCounter >= 10 then
+		self._scanCounter = 0
+		self:ScanSpells()
+	end
+end
+
+-- Each step is protected alone, so one that throws every tick cannot starve the steps after it or the drawing.
+local function Step(fn)
+	xpcall(fn, ns.ReportError)
+end
+
 function Engine:Tick()
 	self._tickCount = self._tickCount + 1
-
-	-- Customs have no cooldown-API edge, so Tick owns their ready pop. It sits outside the testActive
-	-- branch below because customs survive the demo and would otherwise pop stale the moment it ends.
-	local cnow = GetTime()
-	local cblackout = self._loadingScreen or cnow < (self._readyBlackoutUntil or 0)
-	if not cblackout then
-		for id, entry in pairs(self.entries) do
-			if entry._source == "custom" and entry.endTime and cnow >= entry.endTime then
-				if ns.ReadyFrames_OnReadyTransition then
-					ns.ReadyFrames_OnReadyTransition(id, entry)
-				end
-				self.entries[id] = nil
-			end
-		end
-	end
-
-	-- Forever pauses the buff scan for a whole fight, so nothing else retires a buff whose timer ran out.
-	if not cblackout and ns.Compat.IS_FOREVER and InCombatLockdown() then
-		for id, entry in pairs(self.entries) do
-			if entry._source == "buff" and entry.endTime and cnow >= entry.endTime then
-				-- Dead-ness may read secret on this engine, and a boolean test on a secret boolean throws.
-				local dead = PlainOrNil(UnitIsDeadOrGhost("player"))
-				if not entry._inferred and not entry.buffSpellID and not RankBuffEndsQuietly(entry, id) and not dead
-					and self:IsSpellVisible(id, 2) and ns.ReadyFrames_OnReadyTransition then
-					ns.ReadyFrames_OnReadyTransition(id, entry)
-				end
-				self.entries[id] = nil
-			end
-		end
-	end
-
-	-- Kept ahead of the Test Mode branch. No scan runs during a test, so a wait begun before it could complete at StopTestMode's rescan.
-	if ns.Compat.IS_FOREVER then self:DropBrokenWaits() end
-
+	tickNow = GetTime()
+	tickBlackout = (self._loadingScreen or tickNow < (self._readyBlackoutUntil or 0)) and true or false
+	Step(TickCustoms)
+	Step(TickForeverBuffs)
+	Step(TickBrokenWaits)
 	if self.testActive then
-		local now = GetTime()
-		local loop = ns.CDM.db.profile.global.testLoop ~= false
-		local remaining = 0
-		for spellID, entry in pairs(self.entries) do
-			if entry._source == "test" then
-				if entry.endTime and now >= entry.endTime then
-					if ns.ReadyFrames_OnReadyTransition then
-						ns.ReadyFrames_OnReadyTransition(spellID, entry)
-					end
-					if loop then
-						local dur = entry._testDur or entry.duration or 30
-						entry.startTime = now
-						entry.duration  = dur
-						entry.endTime   = now + dur
-						remaining = remaining + 1
-					else
-						self.entries[spellID] = nil
-					end
-				else
-					remaining = remaining + 1
-				end
-			end
-		end
-		-- With looping off the demo drains, and leaving testActive set would suspend every real
-		-- data path (they all early-out on it). Toggle outside the loop - StopTestMode rescans.
-		if remaining == 0 then
-			ns.CDM:ToggleTestMode()
-		end
+		Step(TickTestMode)
 	else
-		self:FlushOffensivePops()
-		if ns.Compat.IS_FOREVER and not cblackout then self:ScanOverdueEntries(cnow) end
-
-		-- A 1 Hz safety net for edges no event reports. A full scan every tick allocated ~400 tables a second at 40 spells, and the item and Offensives polls sit on other ticks to avoid a hitch.
-		self._scanCounter = (self._scanCounter or 0) + 1
-		if self._scanCounter == 5 then
-			self:PollAllItems()
-		elseif self._scanCounter == 8 then
-			self:ScanOffensives()
-		elseif self._scanCounter >= 10 then
-			self._scanCounter = 0
-			self:ScanSpells()
-		end
+		Step(TickOffensivePops)
+		Step(TickOverdue)
+		Step(TickScans)
 	end
-
 	if ns.Lanes_Refresh then
 		for i = 1, 3 do ns.Lanes_Refresh(i) end
 	end
@@ -4573,9 +4610,6 @@ function Engine:Start(addon)
 	-- Its own frame: the addon object's COMBAT_LOG_EVENT_UNFILTERED slot belongs to the swing tracker (UI/Lanes.lua), which registers and unregisters it on demand, so sharing would have the two silently cancel each other.
 	if not self.auraLogFrame then
 		local f = CreateFrame("Frame")
-		if ns.Compat.HAS_COMBAT_LOG then
-			f:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-		end
 		f:RegisterEvent("PLAYER_REGEN_ENABLED")
 		f:SetScript("OnEvent", function(_, event)
 			if event == "PLAYER_REGEN_ENABLED" then
@@ -4896,7 +4930,7 @@ local function ProbeClassify(issecret, fn, ...)
 	local ok, v = pcall(fn, ...)
 	if not ok then return "ERR: " .. tostring(v) end
 	if v == nil then return "nil" end
-	-- Confirm not-secret before touching v with format/tostring; without a
+	-- Confirm not-secret before touching v with format/tostring. Without a
 	-- detector we cannot, so refuse to risk it.
 	if not issecret then return "no-detector" end
 	if issecret(v) then return "SECRET" end
@@ -4918,7 +4952,7 @@ local function ProbeDObj(cdm, issecret, label, dObj, stepCurve, linCurve, idCurv
 		remaining = ProbeClassify(issecret, dObj.GetRemainingDuration, dObj),
 		total     = ProbeClassify(issecret, dObj.GetTotalDuration, dObj),
 		isZero    = ProbeClassify(issecret, dObj.IsZero, dObj),
-		-- EvaluateRemainingDuration(curve [, modifier]); modifier is optional and
+		-- EvaluateRemainingDuration(curve [, modifier]). The modifier is optional and
 		-- omitted (passing -1 is rejected with "bad argument #3").
 		step      = stepCurve and ProbeClassify(issecret, dObj.EvaluateRemainingDuration, dObj, stepCurve) or "n/a",
 		linear    = linCurve  and ProbeClassify(issecret, dObj.EvaluateRemainingDuration, dObj, linCurve) or "n/a",

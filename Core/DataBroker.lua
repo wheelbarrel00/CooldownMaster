@@ -21,7 +21,7 @@ function ns.DataBroker_Init(addon)
 				addon.db.profile.global.unlockFrames = not addon.db.profile.global.unlockFrames
 				addon:Print(addon.db.profile.global.unlockFrames
 					and L["Frames unlocked."] or L["Frames locked."])
-				-- No per-tick config apply repaints lane drag-labels anymore, so refresh them here.
+				-- Nothing per tick repaints the lane drag labels, so refresh them here.
 				ns.ForEachSurface("RefreshUnlockState", addon)
 				if ns.Settings then ns.Settings.Redraw() end
 			elseif button == "MiddleButton" then
@@ -52,8 +52,8 @@ end
 
 function ns.DataBroker_ApplyProfile(addon)
 	if not LDBIcon then return end
-	-- A profile switch swaps db.profile to a new table; Register captured the old
-	-- profile's minimap table, so re-bind to the new one or hide-state/angle won't follow.
+	-- A profile switch swaps db.profile to a new table. Register captured the old
+	-- profile's minimap table, so re-bind to the new one or hide state and angle won't follow.
 	LDBIcon:Refresh(ns.CONST.ADDON_NAME, addon.db.profile.dataBroker.minimap)
 end
 

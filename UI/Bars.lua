@@ -25,7 +25,7 @@ local function ByRemainingAsc(a, b)
 	return (a.spellID or 0) < (b.spellID or 0)
 end
 
-local SHARED_CD_TOL = 0.5
+local SHARED_CD_TOL = ns.CONST.SHARED_CD_TOL
 -- The dedupe keeps the first of a merged group, so the last-used tiebreak is what decides which shared-cooldown item gets shown.
 local function ByStartTime(a, b)
 	if a.startTime ~= b.startTime then
@@ -171,6 +171,10 @@ local function LayoutBarInternals(item, cfg, bh)
 end
 
 
+local BAR_FG_DEFAULT   = { r = 0.2, g = 0.6, b = 1, a = 1 }
+local BAR_BG_DEFAULT   = { r = 0.1, g = 0.1, b = 0.1, a = 0.6 }
+local BAR_FONT_DEFAULT = { r = 1, g = 1, b = 1, a = 1 }
+
 local function StyleBar(item, cfg, classCol)
 	local fgTexName = cfg.fgTexture or "CDM Smooth"
 	if item._fgTexName ~= fgTexName then
@@ -178,7 +182,7 @@ local function StyleBar(item, cfg, classCol)
 		item.bar:SetStatusBarTexture(StatusbarTex(fgTexName))
 	end
 
-	local fc = cfg.fgColor or { r = 0.2, g = 0.6, b = 1, a = 1 }
+	local fc = cfg.fgColor or BAR_FG_DEFAULT
 	local r, g2, b, a = fc.r, fc.g, fc.b, fc.a or 1
 	if cfg.fgClassColor and classCol then r, g2, b = classCol.r, classCol.g, classCol.b end
 	if item._fgR ~= r or item._fgG ~= g2 or item._fgB ~= b or item._fgA ~= a then
@@ -191,21 +195,28 @@ local function StyleBar(item, cfg, classCol)
 		item._bgTexName = bgTexName
 		item.barBg:SetTexture(StatusbarTex(bgTexName))
 	end
-	local bc = cfg.barBgColor or { r = 0.1, g = 0.1, b = 0.1, a = 0.6 }
-	item.barBg:SetVertexColor(bc.r, bc.g, bc.b, bc.a or 1)
+	local bc = cfg.barBgColor or BAR_BG_DEFAULT
+	local br, bg, bb, ba = bc.r, bc.g, bc.b, bc.a or 1
+	if item._bgR ~= br or item._bgG ~= bg or item._bgB ~= bb or item._bgA ~= ba then
+		item._bgR, item._bgG, item._bgB, item._bgA = br, bg, bb, ba
+		item.barBg:SetVertexColor(br, bg, bb, ba)
+	end
 
 	local flags = cfg.barFontFlags or "OUTLINE"
 	if flags == "NONE" then flags = "" end
 	local size = cfg.barFontSize
 	if not size or size <= 0 then size = 12 end
 	local fontPath = ns.FontPath(cfg.barFont)
-	local sig = tostring(fontPath) .. "|" .. size .. "|" .. flags
-	if item._fontSig ~= sig then
-		item._fontSig = sig
+	if item._fontPath ~= fontPath or item._fontSize ~= size or item._fontFlags ~= flags then
+		item._fontPath, item._fontSize, item._fontFlags = fontPath, size, flags
 		item.name:SetFont(fontPath, size, flags)
 	end
-	local nc = cfg.barFontColor or { r = 1, g = 1, b = 1, a = 1 }
-	item.name:SetTextColor(nc.r, nc.g, nc.b, nc.a or 1)
+	local nc = cfg.barFontColor or BAR_FONT_DEFAULT
+	local nr, ng, nb, na = nc.r, nc.g, nc.b, nc.a or 1
+	if item._ncR ~= nr or item._ncG ~= ng or item._ncB ~= nb or item._ncA ~= na then
+		item._ncR, item._ncG, item._ncB, item._ncA = nr, ng, nb, na
+		item.name:SetTextColor(nr, ng, nb, na)
+	end
 end
 
 
@@ -497,10 +508,17 @@ local function RefreshBarBody(index)
 
 	local sbcfg = cfg.statusText
 	if sbcfg and sbcfg.enabled and f.statusText and f:IsShown() then
-		local sstr = ns.RenderTag(sbcfg.text, nil)
-		if f._statusStr ~= sstr then
-			f._statusStr = sstr
-			f.statusText:SetText(sstr)
+		if f._statusTpl ~= sbcfg.text then
+			f._statusTpl = sbcfg.text
+			f._statusLive = ns.TemplateHasLiveTag(sbcfg.text)
+			f._statusStr = nil
+		end
+		if f._statusLive or f._statusStr == nil then
+			local sstr = ns.RenderTag(sbcfg.text, nil)
+			if f._statusStr ~= sstr then
+				f._statusStr = sstr
+				f.statusText:SetText(sstr)
+			end
 		end
 	end
 
@@ -541,7 +559,7 @@ local function RefreshBarBody(index)
 			local dup = false
 			for k = w, 1, -1 do
 				local kept = visible[k]
-				-- Tolerance, not equality - starts differing by a hair must still compare (see Core/Engine.lua).
+				-- Tolerance, not equality - starts differing by a hair must still compare (see SHARED_CD_TOL in Core/Constants.lua).
 				if ((e.startTime or 0) - (kept.startTime or 0)) > SHARED_CD_TOL then break end
 				if math.abs((e.endTime or 0) - (kept.endTime or 0)) <= SHARED_CD_TOL
 					and ns.IsSameSharedCD(e, kept) then
@@ -640,6 +658,7 @@ end
 function ns.Bars_Refresh(index)
 	local ok, err = pcall(RefreshBarBody, index)
 	if not ok then
+		if ns.ReportError then ns.ReportError(err) end
 		if not ns._barsRefreshErr or (GetTime() - ns._barsRefreshErr) > 5 then
 			ns._barsRefreshErr = GetTime()
 			if _G.CooldownMaster then
@@ -718,14 +737,15 @@ function ns.Bars_ApplyConfig(index)
 		for i = 1, #f.barPool do
 			local item = f.barPool[i]
 			if item then
-				item._fgTexName, item._bgTexName, item._fontSig = nil, nil, nil
-				item._fgR, item._nameStr = nil, nil
+				item._fgTexName, item._bgTexName, item._fontPath = nil, nil, nil
+				item._fgR, item._bgR, item._ncR, item._nameStr = nil, nil, nil, nil
 				item._hlStyle = nil
 			end
 		end
 		RelayoutBarFrame(f)
 	end)
 	if not ok then
+		if ns.ReportError then ns.ReportError(err) end
 		if _G.CooldownMaster then
 			_G.CooldownMaster:Print("Bars_ApplyConfig error: " .. tostring(err))
 		end

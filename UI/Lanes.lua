@@ -106,8 +106,8 @@ end
 
 
 -- Autohide hides only the chrome (bg/border/name/markers), never the icon children, so
--- cooldowns stay visible out of combat. Unlock no longer forces chrome on -- a drag handle
--- (ns.CreateDragHandle) keeps an autohidden frame findable, so autohide works while unlocked.
+-- cooldowns stay visible out of combat. While unlocked a drag handle (ns.CreateDragHandle)
+-- keeps an autohidden frame findable.
 local function ChromeShown(addon, cfg, laneFrame)
 	local g = addon.db.profile.global
 	if ns.Engine and ns.Engine.testActive then return true end
@@ -645,9 +645,9 @@ function ns.Lanes_CreateLane(addon, index, cfg)
 	addon.lanes[index] = f
 	addon.lanePool[index] = f   -- free-list entry, reused across profile/enable changes
 
-	-- Required: marker positioning lives only in ApplyConfigBody and the per-tick
-	-- refresh no longer applies config, so lanes built at login would otherwise
-	-- render with unpositioned markers.
+	-- Required: marker positioning lives only in ApplyConfigBody, which the per-tick
+	-- refresh never runs, so lanes built at login would otherwise render with
+	-- unpositioned markers.
 	ns.Lanes_ApplyConfig(index)
 	ApplyVisibility(addon)
 end
@@ -1261,8 +1261,7 @@ local function ConfigureLaneTagFont(laneFrame, cfg)
 end
 
 
--- Body extracted to a module-level function so the pcall wrapper can reference it
--- by name rather than allocating a fresh closure at 30 Hz across 3 lanes.
+-- Module-level so the pcall wrapper passes it by name and allocates no closure.
 local function ApplyConfigBody(laneIndex)
 	local addon = ns.CDM
 	if not addon then return end
@@ -1439,6 +1438,7 @@ end
 function ns.Lanes_ApplyConfig(laneIndex)
 	local ok, err = pcall(ApplyConfigBody, laneIndex)
 	if not ok then
+		if ns.ReportError then ns.ReportError(err) end
 		if not ns._lanesApplyConfigErr or (GetTime() - ns._lanesApplyConfigErr) > 5 then
 			ns._lanesApplyConfigErr = GetTime()
 			if _G.CooldownMaster then
@@ -1499,9 +1499,7 @@ local function ByStartTime(a, b)
 	return a.spellID < b.spellID
 end
 
--- Two entries count as one shared cooldown if they started together and end within
--- this window. The slack keeps a learned-vs-baseline duration mismatch from un-merging.
-local SHARED_CD_TOL = 0.5
+local SHARED_CD_TOL = ns.CONST.SHARED_CD_TOL
 
 
 -- Reused scratch for the GROUPED stacking pass (kept module-level so the per-refresh
@@ -1687,9 +1685,7 @@ local function RefreshBody(laneIndex)
 		return
 	end
 
-	-- Deliberately does NOT call ApplyConfig: it used to run every refresh,
-	-- repositioning markers each tick for config that rarely changes. Config is
-	-- now applied only at creation and from the option-change paths.
+	-- Never calls ApplyConfig. Config, markers included, is applied only at creation and from the option-change paths.
 
 	local engine = ns.Engine
 	local entries = engine and engine:GetActiveEntries() or nil
@@ -1701,10 +1697,17 @@ local function RefreshBody(laneIndex)
 	-- Runs even when the lane has no icons (placed after the shown-gate), and is skipped while chrome is autohidden.
 	local stcfg = cfg.statusText
 	if stcfg and stcfg.enabled and laneFrame.statusText and not laneFrame._chromeHidden then
-		local sstr = ns.RenderTag(stcfg.text, nil)
-		if laneFrame._statusStr ~= sstr then
-			laneFrame._statusStr = sstr
-			laneFrame.statusText:SetText(sstr)
+		if laneFrame._statusTpl ~= stcfg.text then
+			laneFrame._statusTpl = stcfg.text
+			laneFrame._statusLive = ns.TemplateHasLiveTag(stcfg.text)
+			laneFrame._statusStr = nil
+		end
+		if laneFrame._statusLive or laneFrame._statusStr == nil then
+			local sstr = ns.RenderTag(stcfg.text, nil)
+			if laneFrame._statusStr ~= sstr then
+				laneFrame._statusStr = sstr
+				laneFrame.statusText:SetText(sstr)
+			end
 		end
 	end
 
@@ -1748,7 +1751,7 @@ local function RefreshBody(laneIndex)
 			local dup = false
 			for k = w, 1, -1 do
 				local kept = visible[k]
-				-- Tolerance, not equality - starts differing by a hair must still compare (see Core/Engine.lua).
+				-- Tolerance, not equality - starts differing by a hair must still compare (see SHARED_CD_TOL in Core/Constants.lua).
 				if ((e.startTime or 0) - (kept.startTime or 0)) > SHARED_CD_TOL then break end
 				if math.abs((e.endTime or 0) - (kept.endTime or 0)) <= SHARED_CD_TOL
 					and ns.IsSameSharedCD(e, kept) then
@@ -1928,6 +1931,7 @@ end
 function ns.Lanes_Refresh(laneIndex)
 	local ok, err = pcall(RefreshBody, laneIndex)
 	if not ok then
+		if ns.ReportError then ns.ReportError(err) end
 		if not ns._lanesRefreshErr or (GetTime() - ns._lanesRefreshErr) > 5 then
 			ns._lanesRefreshErr = GetTime()
 			if _G.CooldownMaster then
@@ -1941,11 +1945,6 @@ end
 function ns.Lanes_RefreshUnlockState(addon)
 	-- Applies chrome + drag-mouse + label in one pass. Only the gate (never lock) hides a lane.
 	ApplyVisibility(addon)
-end
-
-
-function ns.Lanes_OnCombatChange(inCombat)
-	ApplyVisibility(ns.CDM)
 end
 
 
