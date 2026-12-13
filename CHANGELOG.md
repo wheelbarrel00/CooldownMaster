@@ -1,5 +1,11 @@
 # Cooldown Master Changelog
 
+## 2.2.1 (2026-12-13) — A switch for right-click to settings
+
+### Improvements
+
+- **Right-click Opens Settings, a new switch in Global > General.** Untick it and a right-click on an unlocked lane, ready box or bar frame, or its name tag, no longer opens the settings window. It is on by default, so nothing changes until you untick it. A right-click in combat now never opens the window, whatever the switch says. Thanks to mmfw13 on CurseForge for asking.
+
 ## 2.2.0 (2026-12-07) — Settings search, profile backups and a swing timer on WoW Forever
 
 ### New Features

@@ -91,7 +91,7 @@ The technical detail behind all this is in [Midnight and the secret-value API](#
 
 1. Install and log in. Your cooldowns should already be moving along Lane 1.
 2. Type **`/cm`**, or click the minimap button, to open the settings window.
-3. Frames start unlocked, so drag them where you want them and then type **`/cm lock`**. Type **`/cm unlock`**, or right-click the minimap button, whenever you want to move them again. While they are unlocked, right-click a lane, ready box or bar frame to open its settings.
+3. Frames start unlocked, so drag them where you want them and then type **`/cm lock`**. Type **`/cm unlock`**, or right-click the minimap button, whenever you want to move them again. While they are unlocked, right-click a lane, ready box or bar frame to open its settings (turn that off with **Right-click Opens Settings** in Global > General).
 4. Type **`/cm test`** to fill the frames with sample cooldowns while you set things up, and again to turn it off.
 
 That is enough to use it. Everything below is optional.
@@ -475,7 +475,7 @@ Settings apply live as you drag the sliders, and the samples obey your real filt
 
 ## Appearance and media
 
-One in-game settings window controls the whole look. It is the same window Everything Quests, EQ Objective Tracker and Everything Delves use: a sidebar of pages on the left, cards on the right, and **Unlock Frames** and **Test** at the bottom of every page that changes what you see. Click any slider's number to type a value, which snaps to that slider's step. Escape closes the window out of combat. Drag it by its title bar anywhere you like, even partly off the left, right or bottom edge of your screen, so it stops covering the lane you are setting up, and it opens where you left it on every character. Type in the **search box** at the top of the sidebar to find any option by name, and click a result to jump to it. While frames are unlocked, **right-click** a lane, ready box or bar frame, or its name tag, to open its settings with that frame already picked.
+One in-game settings window controls the whole look. It is the same window Everything Quests, EQ Objective Tracker and Everything Delves use: a sidebar of pages on the left, cards on the right, and **Unlock Frames** and **Test** at the bottom of every page that changes what you see. Click any slider's number to type a value, which snaps to that slider's step. Escape closes the window out of combat. Drag it by its title bar anywhere you like, even partly off the left, right or bottom edge of your screen, so it stops covering the lane you are setting up, and it opens where you left it on every character. Type in the **search box** at the top of the sidebar to find any option by name, and click a result to jump to it. While frames are unlocked, **right-click** a lane, ready box or bar frame, or its name tag, to open its settings with that frame already picked. A right-click in combat never opens the window, and **Right-click Opens Settings** in Global > General turns it off altogether.
 
 **Fonts** are picked from a list that **previews each font in the font itself**, so you can see what you are choosing before you commit.
 

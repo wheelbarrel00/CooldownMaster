@@ -72,6 +72,9 @@ local function generalCard(self, content, stack, deps)
 	get, set = check("enableTooltip")
 	card:Add(self:CreateCheckbox(content, L["Enable tooltips"], get, set,
 		L["Show the spell or item tooltip when you hover a cooldown icon on a lane. Icons take the mouse only while frames are locked, so this never blocks dragging."]))
+	get, set = check("rightClickSettings")
+	card:Add(self:CreateCheckbox(content, L["Right-click Opens Settings"], get, set,
+		L["While frames are unlocked, right-clicking a lane, ready box or bar frame opens its settings with that frame already picked. Untick this to stop a stray right-click from opening the window. A right-click in combat never opens it."]))
 	get, set = check("detectSharedCD")
 	card:Add(self:CreateCheckbox(content, L["Detect Shared Spell Cooldowns"], get, set,
 		L["When one ability is tracked under two spell IDs that share a cooldown (a base spell and its talent override, or the same spell in two categories), show one icon and one ready pop instead of duplicates."]))

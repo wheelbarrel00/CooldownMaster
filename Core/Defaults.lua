@@ -240,6 +240,7 @@ ns.DEFAULTS = {
 		enabledGroup     = false,
 		enabledInstance  = false,
 		unlockFrames     = true,
+		rightClickSettings = true,
 		autohide         = false,
 		enableTooltip    = false,
 		detectSharedCD   = false,

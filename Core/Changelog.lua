@@ -2,6 +2,15 @@ local ADDON_NAME, ns = ...
 
 ns.Changelog = {
 	{
+		version = "2.2.1",
+		date = "2026-12-13",
+		sections = {
+			{ head = "Improvements", items = {
+				"Right-click Opens Settings, a new switch in Global > General. Untick it and a right-click on an unlocked lane, ready box or bar frame, or its name tag, no longer opens the settings window. It is on by default, so nothing changes until you untick it. A right-click in combat now never opens the window, whatever the switch says. Thanks to mmfw13 on CurseForge for asking.",
+			} },
+		},
+	},
+	{
 		version = "2.2.0",
 		date = "2026-12-07",
 		sections = {

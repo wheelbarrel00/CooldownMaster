@@ -472,6 +472,8 @@ end
 
 function ns.OpenFrameSettings(frame, button)
 	if button ~= "RightButton" or not (ns.Options_OpenFrame and frame.settingsKind) then return false end
+	local g = ns.CDM and ns.CDM.db and ns.CDM.db.profile.global
+	if not (g and g.rightClickSettings) or InCombatLockdown() then return false end
 	ns.Options_OpenFrame(frame.settingsKind, frame.settingsIndex)
 	return true
 end

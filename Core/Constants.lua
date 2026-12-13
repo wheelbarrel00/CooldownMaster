@@ -4,7 +4,7 @@ local L = ns.L
 ns.CONST = {
 	ADDON_NAME       = "CooldownMaster",
 	ADDON_DISPLAY    = "Cooldown Master",
-	VERSION          = "2.2.0",
+	VERSION          = "2.2.1",
 
 	SLASH_COMMANDS   = { "cdmaster", "cooldownmaster", "cm" },
 
