@@ -37,3 +37,12 @@ ignore:
     - docs
     - LICENSE
     - .release_changelog.md
+    - Libs/README.md
+    - Libs/LibDeflate/docs
+    - Libs/LibDeflate/examples
+    - Libs/LibDeflate/README.md
+    - Libs/LibDeflate/CONTRIBUTING.md
+    - Libs/LibDeflate/changelog.md
+    - Libs/LibStub/tests
+    - Libs/LibDataBroker-1.1/README.textile
+    - Libs/LibSharedMedia-3.0/CHANGES.txt

@@ -291,7 +291,7 @@ end
 
 local function DeferredCustomAuraScan()
 	Engine._customAuraScanPending = nil
-	if not Engine.testActive then Engine:ScanCustomAuras() end
+	Engine:ScanCustomAuras()
 end
 
 local function ScheduleCustomAuraScan()
@@ -4095,8 +4095,15 @@ function Engine:StopTestMode()
 		end
 	end
 	if ns.ReadyFrames_ClearAll then ns.ReadyFrames_ClearAll() end
-	-- Repopulate immediately: the tick sweep runs at 1 Hz, so without this the
-	-- lanes would sit empty for up to a second after leaving test mode.
+	-- No scan ran during the test, so a stamp whose cooldown should be over may only see a wand lock now, and would read as a long-active cooldown.
+	if ns.Compat.IS_FOREVER then
+		local now = GetTime()
+		for id, at in pairs(self._activeSince) do
+			local d = self:BestDuration(id) or self.baselineDurations[id]
+			if d and at + d <= now then self._activeSince[id] = nil end
+		end
+	end
+	-- Repopulate now, since the 1 Hz sweep would leave the lanes empty for up to a second after the test.
 	self:ScanSpells()
 	-- Rebuild, do not just poll: DeferredItemRebuild clears its pending flag before the testActive bail, so anything looted or drunk during the test was swallowed and trackedItems is stale until an unrelated bag event.
 	self:BuildTrackedItems()
@@ -4375,8 +4382,7 @@ local function TickTestMode()
 			end
 		end
 	end
-	-- With looping off the demo drains, and leaving testActive set would suspend every real
-	-- data path (they all early-out on it). Toggle outside the loop - StopTestMode rescans.
+	-- With looping off the demo drains, and a stuck testActive would keep the real scans suspended. Toggle outside the loop - StopTestMode rescans.
 	if remaining == 0 then
 		ns.CDM:ToggleTestMode()
 	end
@@ -4634,11 +4640,10 @@ function Engine:Start(addon)
 		f:RegisterEvent("PLAYER_REGEN_ENABLED")
 		f:SetScript("OnEvent", function(_, event)
 			if event == "PLAYER_REGEN_ENABLED" then
-				if not Engine.testActive then Engine:ReseedCustomAuras() end
+				Engine:ReseedCustomAuras()
 				return
 			end
 			if Engine._auraCaptureArmed then Engine:PollAuraCapture() end
-			if Engine.testActive then return end
 			if not Engine:HasCustomAuraTriggers() then return end
 			ScheduleCustomAuraScan()
 		end)
@@ -4673,7 +4678,6 @@ function Engine:Start(addon)
 			if isPlayer and not secret and Engine.itemSpells[spellID] then
 				Engine.lastUsedSpell = spellID
 			end
-			if Engine.testActive then return end
 
 			local p = Engine._probe
 			p.seen, p.lastSeenAt, p.lastID = p.seen + 1, GetTime(), spellID
@@ -4681,6 +4685,8 @@ function Engine:Start(addon)
 			-- Never index a table with a secret spellID (Midnight) - it would not match a plain-number key anyway.
 			if not secret then Engine:OnTrackedCast(spellID) end
 			if isPlayer and not p.lastSecret then Engine:FireCustomSpellTrigger(spellID) end
+			-- Test icons never share a real id, so a cast mid-test only stamps its start for after Stop, and customs stay live.
+			if Engine.testActive then return end
 			if isPlayer and not p.lastSecret and ns.Compat.IS_FOREVER then Engine:RestartBuffFromCast(spellID, PlainOrNil(castGUID)) end
 			if isPlayer and not p.lastSecret and not ns.Compat.HAS_COMBAT_LOG then
 				Engine:OnCastForAuras(spellID, GetTime())

@@ -1,10 +1,10 @@
-﻿local ADDON_NAME, ns = ...
+local ADDON_NAME, ns = ...
 local L = ns.L
 
 ns.CONST = {
 	ADDON_NAME       = "CooldownMaster",
 	ADDON_DISPLAY    = "Cooldown Master",
-	VERSION          = "2.2.1",
+	VERSION          = "2.2.2",
 
 	SLASH_COMMANDS   = { "cdmaster", "cooldownmaster", "cm" },
 

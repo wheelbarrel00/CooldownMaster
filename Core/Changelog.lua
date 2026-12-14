@@ -2,6 +2,19 @@ local ADDON_NAME, ns = ...
 
 ns.Changelog = {
 	{
+		version = "2.2.2",
+		date = "2026-12-14",
+		sections = {
+			{ head = "Bug Fixes", items = {
+				"Custom cooldowns keep working during Test Mode. A custom triggered by a spell you cast or a buff you gain now starts on time while a test is running. Before, one triggered by a cast was lost, and one triggered by a buff started late, as a fresh full timer, once the test ended.",
+				"Retail and WoW Forever: a real cooldown you use during Test Mode now shows where it really is when you stop the test. On retail it used to start at the far end of its lane, as if you had just cast it, and on WoW Forever it appeared late, or not at all if it was about to come ready.",
+			} },
+			{ head = "Improvements", items = {
+				"A smaller download. The packaged addon no longer includes its libraries' documentation, examples and tests, which the game never loads.",
+			} },
+		},
+	},
+	{
 		version = "2.2.1",
 		date = "2026-12-13",
 		sections = {
