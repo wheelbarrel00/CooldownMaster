@@ -387,11 +387,11 @@ Below its Defaults card, every category's page lists the individual spells it ha
 
 **Set All** buttons next to the category defaults push that setting onto every spell in the category at once, after asking first, clearing any per-spell choices for that one setting and leaving the others alone.
 
-### Route by Cooldown Length
+### Route by Length
 
-Sitting at the top of **Filters > Defaults**, this sends a cooldown to a lane based on **how long it is** rather than what kind of ability it is.
+Sitting at the top of **Filters > Defaults**, this sends a cooldown or buff to a lane based on **how long it is** rather than what kind of ability it is.
 
-Tick **Sort cooldowns into lanes by length** and set your bands:
+Tick **Sort cooldowns and buffs into lanes by length** and set your bands:
 
 - **Short Up To (sec)** and **Short Lane**
 - **Medium Up To (sec)** and **Medium Lane**, where Medium Up To can never be set below Short Up To
@@ -399,7 +399,7 @@ Tick **Sort cooldowns into lanes by length** and set your bands:
 
 The classic use is a fast lane and a slow lane. Send everything under a minute to Lane 1 with a short Max Time so it reads like a rotation helper, and everything longer to Lane 2 with a long Max Time so your big cooldowns have their own space.
 
-**How it interacts with everything else.** A lane you picked for an individual spell still wins over this. A spell whose real length has not been learned yet is routed by the game's base cooldown for it on Retail and WoW Forever, and anything with no known length at all falls back to the category defaults underneath. It is off by default, so nothing moves until you turn it on.
+**How it interacts with everything else.** A lane you picked for an individual spell still wins over this. On Classic and WoW Forever, a buff goes by how long it lasts. A spell whose real length has not been learned yet is routed by the game's base cooldown for it on Retail and WoW Forever, and anything with no known length at all falls back to the category defaults underneath. It is off by default, so nothing moves until you turn it on.
 
 ---
 

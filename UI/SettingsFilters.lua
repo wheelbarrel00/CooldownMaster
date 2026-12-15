@@ -1242,10 +1242,10 @@ local function buildDefaults(self, content)
 	local function band() return profile().laneByDuration end
 	local B = Settings.Binder(band, reroute)
 
-	local card = push(self:CreateGroup(content, L["Route by Cooldown Length"]))
+	local card = push(self:CreateGroup(content, L["Route by Length"]))
 	local get, set = B.key("enabled", false, sync)
-	card:Add(self:CreateCheckbox(content, L["Sort cooldowns into lanes by length"], get, set,
-		L["Sends a cooldown to a lane based on how long it is rather than what kind it is, so short cooldowns can run a fast lane and long ones a slow lane. A lane you picked for an individual spell still wins over this. A cooldown Cooldown Master has not timed yet goes by the length the game lists for it, and falls back to its category's Default Lane only when neither is known."]))
+	card:Add(self:CreateCheckbox(content, L["Sort cooldowns and buffs into lanes by length"], get, set,
+		L["Sends a cooldown or buff to a lane based on how long it is rather than what kind it is, so short timers can run a fast lane and long ones a slow lane. A lane you picked for an individual spell still wins over this. On Classic and WoW Forever, a buff goes by how long it lasts. A cooldown Cooldown Master has not timed yet goes by the length the game lists for it. Anything with no known length goes to its category's Default Lane."]))
 	local function on() return band().enabled end
 	local function dep(c)
 		card:Add(c, { dependent = true })
@@ -1254,12 +1254,12 @@ local function buildDefaults(self, content)
 	end
 	get, set = B.key("shortMax", 60, sync)
 	dep(Settings.Slider(self, content, L["Short Up To (sec)"], 5, 300, 1, get, set,
-		L["A cooldown this long or shorter counts as short."]))
+		L["A cooldown or buff this long or shorter counts as short."]))
 	get, set = B.key("shortLane", 1)
 	dep(self:CreateDropdown(content, L["Short Lane"], lanes, get, set))
 	get, set = B.key("midMax", 180)
 	local mid = dep(Settings.Slider(self, content, L["Medium Up To (sec)"], 5, 600, 1, get, set,
-		L["A cooldown longer than Short Up To but no longer than this counts as medium. Anything above it is long."]))
+		L["A cooldown or buff longer than Short Up To but no longer than this counts as medium. Anything above it is long."]))
 	get, set = B.key("midLane", 2)
 	dep(self:CreateDropdown(content, L["Medium Lane"], lanes, get, set))
 	get, set = B.key("longLane", 3)

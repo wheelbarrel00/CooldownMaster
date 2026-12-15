@@ -1137,7 +1137,7 @@ function Engine:ScanBuffs()
 							startTime = expiration - duration,
 							duration  = duration,
 							endTime   = expiration,
-							laneIndex = self:ResolveLaneIndex(spellID, 2),
+							laneIndex = self:ResolveLaneIndex(spellID, 2, duration),
 							barIndex  = self:ResolveBarIndex(spellID, 2),
 							category  = 2,
 							_source   = "buff",
@@ -1167,7 +1167,7 @@ function Engine:ScanBuffs()
 							startTime   = expiration - duration,
 							duration    = duration,
 							endTime     = expiration,
-							laneIndex   = self:ResolveLaneIndex(buffKey, 2),
+							laneIndex   = self:ResolveLaneIndex(buffKey, 2, duration),
 							barIndex    = self:ResolveBarIndex(buffKey, 2),
 							category    = 2,
 							_source     = "buff",
@@ -1277,7 +1277,7 @@ function Engine:RestartBuffFromCast(spellID, castGUID)
 			startTime   = now,
 			duration    = length,
 			endTime     = now + length,
-			laneIndex   = self:ResolveLaneIndex(key, 2),
+			laneIndex   = self:ResolveLaneIndex(key, 2, length),
 			barIndex    = self:ResolveBarIndex(key, 2),
 			category    = 2,
 			_source     = "buff",
@@ -3202,10 +3202,7 @@ function Engine:ResolveLaneIndex(spellID, category, durationHint)
 
 		local band = profile.laneByDuration
 		if band and band.enabled then
-			-- The LEARNED duration, never the live one: on retail the live remaining time is secret
-			-- in combat, and routing has to resolve the same way in and out of it.
-			-- Test entries have no learned duration, so they pass their fabricated one in or the band
-			-- would never route them and test mode could not preview it.
+			-- Routes by a learned or base length, never the live one retail hides in combat, so a Classic or Forever buff and a test entry pass their full length in.
 			local dur = durationHint or self:RoutingDuration(spellID, category)
 			if dur then
 				local shortMax = band.shortMax or 60
@@ -3254,7 +3251,7 @@ end
 -- Routing is resolved once at entry creation, so a settings change would otherwise not reach live entries.
 function Engine:ReapplyRouting()
 	for id, e in pairs(self.entries) do
-		e.laneIndex = self:ResolveLaneIndex(id, e.category, e._testDur)
+		e.laneIndex = self:ResolveLaneIndex(id, e.category, e._testDur or (e._source == "buff" and e.duration or nil))
 		e.barIndex  = self:ResolveBarIndex(id, e.category)
 	end
 end

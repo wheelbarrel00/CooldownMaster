@@ -2,6 +2,18 @@ local ADDON_NAME, ns = ...
 
 ns.Changelog = {
 	{
+		version = "2.2.3",
+		date = "2026-12-15",
+		sections = {
+			{ head = "Bug Fixes", items = {
+				"Classic and WoW Forever: Route by Length now sorts your buffs by how long they last. With the option on, a buff such as Battle Shout skipped it and went to the Buffs category's Default Lane instead of the lane its length called for. Now it goes to the short, medium or long lane, just as a cooldown does. Thanks to CookieCurse on CurseForge for reporting it.",
+			} },
+			{ head = "Improvements", items = {
+				"The Route by Cooldown Length card is now called Route by Length, and its labels and tooltips say it sorts buffs as well as cooldowns.",
+			} },
+		},
+	},
+	{
 		version = "2.2.2",
 		date = "2026-12-14",
 		sections = {
